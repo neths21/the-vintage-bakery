@@ -13,7 +13,7 @@ export default function Movements() {
   return (
     <>
       <PageHeader eyebrow="Ledger" title="Stock movements">
-        {can('movement:write') && <Link to="/movements/new"><Button><Plus size={16} /> Log movement</Button></Link>}
+        {can('movement:write') && <Link to="/movements/new"><Button><Plus size={16} /> Record stock movement</Button></Link>}
       </PageHeader>
       <Card>
         {data.length === 0 ? <EmptyState title="No movements yet" /> : (

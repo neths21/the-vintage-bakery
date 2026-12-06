@@ -1,18 +1,68 @@
 import clsx from 'clsx'
-import { ArrowLeft } from 'lucide-react'
+import { ArrowLeft, ChevronRight } from 'lucide-react'
 import { Link } from 'react-router-dom'
-import { type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes } from 'react'
+import { Fragment, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes } from 'react'
 
-export function Card({ className, children }: { className?: string; children: ReactNode }) {
-  return <div className={clsx('rounded-2xl border border-sand bg-cream-100 shadow-[0_1px_0_rgba(74,42,21,.04)]', className)}>{children}</div>
+export function Card({ className, title, actions, children }: { className?: string; title?: string; actions?: ReactNode; children: ReactNode }) {
+  return (
+    <div className={clsx('rounded-2xl border border-sand bg-cream-100 shadow-[0_1px_0_rgba(74,42,21,.04)]', className)}>
+      {title ? (
+        <>
+          <div className="flex items-center justify-between gap-2 border-b border-sand px-4 py-3">
+            <h3 className="font-display text-lg leading-tight text-choc">{title}</h3>
+            {actions && <div className="flex gap-2 text-sm">{actions}</div>}
+          </div>
+          <div className="p-4">{children}</div>
+        </>
+      ) : children}
+    </div>
+  )
 }
 
-export function PageHeader({ eyebrow, title, children }: { eyebrow?: string; title: string; children?: ReactNode }) {
+/** Small label, large coloured number, optional caption. Used in a row of four on detail pages. */
+export function Kpi({ label, value, sub, tone = 'choc' }: { label: string; value: string; sub?: string; tone?: 'choc' | 'fern' | 'velvet' | 'amber' }) {
+  const color = { choc: 'text-choc', fern: 'text-fern', velvet: 'text-velvet', amber: 'text-amber' }[tone]
+  return (
+    <div className="min-w-0 rounded-2xl border border-sand bg-cream-100 p-5">
+      <div className="eyebrow mb-2 truncate">{label}</div>
+      <div className={clsx('font-display leading-tight tabular-nums break-words', color, value.length > 12 ? 'text-2xl' : 'text-3xl')}>{value}</div>
+      {sub && <div className="mt-1 text-xs text-choc-500">{sub}</div>}
+    </div>
+  )
+}
+export const KpiRow = ({ children }: { children: ReactNode }) => <div className="mb-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{children}</div>
+
+export function InfoRow({ label, value }: { label: string; value: ReactNode }) {
+  return (
+    <div className="flex items-center justify-between gap-4 border-b border-sand/70 py-2.5 last:border-b-0">
+      <span className="w-40 shrink-0 text-xs font-medium text-choc-500">{label}</span>
+      <span className="text-right text-sm font-semibold text-choc">{value}</span>
+    </div>
+  )
+}
+
+export function Breadcrumb({ items }: { items: { label: string; to?: string }[] }) {
+  return (
+    <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-1.5 text-sm">
+      {items.map((it, i) => (
+        <Fragment key={i}>
+          {i > 0 && <ChevronRight size={14} className="shrink-0 text-choc-500/70" />}
+          {it.to && i < items.length - 1
+            ? <Link to={it.to} className="text-choc-500 hover:underline">{it.label}</Link>
+            : <span className={i === items.length - 1 ? 'font-semibold text-choc' : 'text-choc-500'}>{it.label}</span>}
+        </Fragment>
+      ))}
+    </nav>
+  )
+}
+
+export function PageHeader({ eyebrow, title, subtitle, children }: { eyebrow?: string; title: string; subtitle?: string; children?: ReactNode }) {
   return (
     <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
       <div>
         {eyebrow && <div className="eyebrow mb-1">{eyebrow}</div>}
         <h1 className="font-display text-3xl font-bold text-choc">{title}</h1>
+        {subtitle && <p className="mt-1 text-sm text-choc-500">{subtitle}</p>}
       </div>
       <div className="flex gap-2">{children}</div>
     </div>
@@ -39,15 +89,15 @@ const tones = {
   ok: 'bg-fern-100 text-fern', warn: 'bg-amber-100 text-amber', bad: 'bg-velvet-100 text-velvet', neutral: 'bg-peach/70 text-choc-700',
 }
 export function Badge({ tone = 'neutral', children }: { tone?: keyof typeof tones; children: ReactNode }) {
-  return <span className={clsx('inline-block rounded-full px-2.5 py-0.5 text-xs font-medium', tones[tone])}>{children}</span>
+  return <span className={clsx('inline-block whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-medium', tones[tone])}>{children}</span>
 }
 
 export function Field({ label, error, children }: { label: string; error?: string; children: ReactNode }) {
   return (
     <label className="block text-sm">
-      <span className="eyebrow mb-1 block">{label}</span>
+      <span className="eyebrow mb-2 block">{label}</span>
       {children}
-      {error && <span className="mt-1 block text-xs text-velvet">{error}</span>}
+      {error && <span className="mt-2 block text-xs text-velvet">{error}</span>}
     </label>
   )
 }
@@ -55,23 +105,42 @@ const inputCls = 'w-full rounded-xl border border-sand bg-white px-3 py-2 text-s
 export const Input = (p: InputHTMLAttributes<HTMLInputElement>) => <input {...p} className={clsx(inputCls, p.className)} />
 export const Select = (p: SelectHTMLAttributes<HTMLSelectElement>) => <select {...p} className={clsx(inputCls, p.className)} />
 
-export function SubPage({ title, eyebrow, backTo, backLabel, children }: { title: string; eyebrow?: string; backTo: string; backLabel: string; children: ReactNode }) {
+export function SubPage({ title, subtitle, eyebrow, backTo, backLabel, actions, bare, aside, children }: {
+  title: string; subtitle?: string; eyebrow?: string; backTo: string; backLabel: string; actions?: ReactNode; bare?: boolean; aside?: ReactNode; children: ReactNode
+}) {
+  if (bare) {
+    // Detail page: header with actions and Back on the right, then free-form cards.
+    return (
+      <div>
+        <PageHeader title={title} subtitle={subtitle}>
+          {actions}
+          <Link to={backTo} className="inline-flex items-center gap-1.5 rounded-full border border-sand bg-cream-100 px-3.5 py-2 text-sm font-medium text-choc hover:bg-peach/50">
+            <ArrowLeft size={15} /> {backLabel}
+          </Link>
+        </PageHeader>
+        {children}
+      </div>
+    )
+  }
   return (
-    <div className="mx-auto max-w-3xl">
-      <Link to={backTo} className="mb-4 inline-flex items-center gap-1 text-sm text-choc-500 hover:text-choc">
+    <div>
+      <Link to={backTo} className="mb-5 inline-flex items-center gap-1 text-sm text-choc-500 hover:text-choc">
         <ArrowLeft size={16} /> {backLabel}
       </Link>
       <PageHeader eyebrow={eyebrow} title={title} />
-      <Card className="p-6">{children}</Card>
+      <div className={clsx('grid items-start gap-6', aside ? 'max-w-5xl xl:grid-cols-[minmax(0,1fr)_20rem]' : 'max-w-3xl')}>
+        <Card className="p-6 sm:p-8">{children}</Card>
+        {aside}
+      </div>
     </div>
   )
 }
 
-export function Table({ head, children }: { head: ReactNode[]; children: ReactNode }) {
+export function Table({ head, children, compact }: { head: ReactNode[]; children: ReactNode; compact?: boolean }) {
   return (
-    <div className="overflow-x-auto">
+    <div className={clsx('overflow-x-auto', compact && '[&_td]:px-3 [&_th]:px-3')}>
       <table className="w-full text-left text-sm">
-        <thead><tr className="border-b border-sand">{head.map((h, i) => <th key={i} className="eyebrow px-4 py-3 font-medium">{h}</th>)}</tr></thead>
+        <thead><tr className="border-b border-sand">{head.map((h, i) => <th key={i} className="eyebrow whitespace-nowrap px-4 py-3 font-medium">{h}</th>)}</tr></thead>
         <tbody className="divide-y divide-sand/70">{children}</tbody>
       </table>
     </div>

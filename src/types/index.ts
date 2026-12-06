@@ -10,6 +10,7 @@ export interface Ingredient {
   id: string; sku: string; name: string; categoryId: string; supplierId: string
   unit: Unit; onHand: number; reorderLevel: number; reorderQty: number
   costPerUnit: number; storage: 'ambient' | 'chilled' | 'frozen'; shelfLifeDays: number
+  imageUrl?: string
 }
 export interface Batch {
   id: string; ingredientId: string; lotNo: string; qty: number
@@ -29,9 +30,30 @@ export interface PurchaseOrder {
 }
 export interface FinishedProduct {
   id: string; sku: string; name: string; tagline: string; unitsInStock: number
-  bestBefore: string; wholesalePrice: number
+  bestBefore: string; wholesalePrice: number; imageUrl?: string
 }
-export type AlertKind = 'low_stock' | 'expiring' | 'out_of_stock'
+export type AlertKind = 'low_stock' | 'expiring' | 'expired' | 'out_of_stock'
 export interface Alert {
   id: string; kind: AlertKind; ingredientId: string; message: string; read: boolean
+}
+export interface RecipeLine { ingredientId: string; qty: number }
+/** One recipe per finished product. Quantities are for one batch, in each ingredient's own unit. */
+export interface Recipe {
+  id: string; productId: string; yieldUnits: number; method: string; lines: RecipeLine[]
+}
+export type RunStatus = 'planned' | 'completed' | 'cancelled'
+export interface ProductionRun {
+  id: string; number: string; productId: string; batches: number; units: number
+  status: RunStatus; plannedFor: string; completedAt?: string; completedBy?: string
+  /** Ingredient cost booked when the run completed. */
+  totalCost?: number
+}
+export interface Customer {
+  id: string; name: string; contact: string; phone: string; email: string; city: string; creditDays: number
+}
+export type OrderStatus = 'draft' | 'confirmed' | 'delivered' | 'cancelled'
+export interface OrderItem { productId: string; qty: number; unitPrice: number }
+export interface SalesOrder {
+  id: string; number: string; customerId: string; status: OrderStatus
+  items: OrderItem[]; createdAt: string; deliverBy: string; deliveredAt?: string
 }

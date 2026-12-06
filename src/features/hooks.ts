@@ -8,6 +8,10 @@ export const useSuppliers = () => useQuery({ queryKey: ['suppliers'], queryFn: a
 export const useMovements = () => useQuery({ queryKey: ['movements'], queryFn: api.listMovements })
 export const usePOs = () => useQuery({ queryKey: ['pos'], queryFn: api.listPurchaseOrders })
 export const useFinished = () => useQuery({ queryKey: ['finished'], queryFn: api.listFinishedProducts })
+export const useRecipes = () => useQuery({ queryKey: ['recipes'], queryFn: api.listRecipes })
+export const useProductionRuns = () => useQuery({ queryKey: ['production'], queryFn: api.listProductionRuns })
+export const useCustomers = () => useQuery({ queryKey: ['customers'], queryFn: api.listCustomers })
+export const useOrders = () => useQuery({ queryKey: ['orders'], queryFn: api.listOrders })
 export const useAlerts = () => useQuery({ queryKey: ['alerts'], queryFn: api.listAlerts })
 
 /** Any write can touch stock, batches, alerts: invalidate the whole inventory graph. */

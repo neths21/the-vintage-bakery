@@ -1,13 +1,13 @@
 import { useQuery } from '@tanstack/react-query'
 import clsx from 'clsx'
-import {
-  ArrowLeftRight, Bell, Boxes, ClipboardList, Cookie, LayoutDashboard, LogOut, Menu, Tags, Truck,
-} from 'lucide-react'
+import { Bell, BookOpen, Boxes, Factory, ChevronDown, ChevronRight, LayoutDashboard, LogOut, Menu, Truck, UserRound, type LucideIcon } from 'lucide-react'
 import { useState } from 'react'
-import { NavLink, Outlet, useNavigate } from 'react-router-dom'
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { Breadcrumb } from '../components/ui'
 import { ROLE_LABELS, type Permission } from '../lib/permissions'
 import { api } from '../services'
 import { useAuth } from './AuthContext'
+import { useBreadcrumbs } from './breadcrumbs'
 
 export function Logo({ big }: { big?: boolean }) {
   return (
@@ -18,21 +18,37 @@ export function Logo({ big }: { big?: boolean }) {
   )
 }
 
-const nav: { to: string; label: string; icon: typeof Boxes; perm?: Permission }[] = [
-  { to: '/', label: 'Dashboard', icon: LayoutDashboard },
-  { to: '/inventory', label: 'Ingredients', icon: Boxes, perm: 'inventory:read' },
-  { to: '/finished', label: 'Finished goods', icon: Cookie, perm: 'finished:read' },
-  { to: '/movements', label: 'Stock movements', icon: ArrowLeftRight, perm: 'inventory:read' },
-  { to: '/purchase-orders', label: 'Purchase orders', icon: ClipboardList, perm: 'po:write' },
-  { to: '/suppliers', label: 'Suppliers', icon: Truck, perm: 'supplier:write' },
-  { to: '/categories', label: 'Categories', icon: Tags, perm: 'inventory:write' },
+interface Leaf { to: string; label: string; perm?: Permission }
+interface Group { id: string; label: string; icon: LucideIcon; to?: string; leaves?: Leaf[] }
+
+const MENU: Group[] = [
+  { id: 'dash', label: 'Dashboard', icon: LayoutDashboard, to: '/' },
+  { id: 'inv', label: 'Inventory', icon: Boxes, leaves: [
+    { to: '/inventory', label: 'Ingredients', perm: 'inventory:read' },
+    { to: '/finished', label: 'Finished goods', perm: 'finished:read' },
+    { to: '/movements', label: 'Stock movements', perm: 'inventory:read' },
+    { to: '/categories', label: 'Categories', perm: 'inventory:write' },
+  ] },
+  { id: 'rec', label: 'Products & Recipes', icon: BookOpen, leaves: [
+    { to: '/recipes', label: 'Recipes', perm: 'recipe:read' },
+  ] },
+  { id: 'prod', label: 'Production', icon: Factory, leaves: [
+    { to: '/production', label: 'Production runs', perm: 'production:read' },
+  ] },
+  { id: 'proc', label: 'Procurement', icon: Truck, leaves: [
+    { to: '/purchase-orders', label: 'Purchase orders', perm: 'po:write' },
+    { to: '/suppliers', label: 'Suppliers', perm: 'supplier:write' },
+  ] },
 ]
-const soon = ['Products & Recipes', 'Production', 'B2B Orders', 'Customers', 'Reports', 'Staff']
+const soon = ['B2B Orders', 'Customers', 'Reports', 'Staff']
 
 export default function Layout() {
   const { user, logout, can, allUsers, login } = useAuth()
   const [open, setOpen] = useState(false)
+  const [expanded, setExpanded] = useState<Record<string, boolean>>({ inv: true, rec: true, prod: true, proc: true })
   const navigate = useNavigate()
+  const { pathname } = useLocation()
+  const crumbs = useBreadcrumbs(pathname)
   const alerts = useQuery({ queryKey: ['alerts'], queryFn: api.listAlerts })
   const unread = alerts.data?.filter((a) => !a.read).length ?? 0
 
@@ -41,12 +57,40 @@ export default function Layout() {
       <aside className={clsx('fixed inset-y-0 left-0 z-40 w-64 overflow-y-auto border-r border-sand bg-peach/50 p-5 transition-transform lg:static lg:translate-x-0', open ? 'translate-x-0' : '-translate-x-full')}>
         <Logo />
         <nav className="mt-8 space-y-1" aria-label="Main">
-          {nav.filter((n) => !n.perm || can(n.perm)).map(({ to, label, icon: Icon }) => (
-            <NavLink key={to} to={to} end={to === '/'} onClick={() => setOpen(false)}
-              className={({ isActive }) => clsx('flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium', isActive ? 'bg-choc text-cream' : 'text-choc hover:bg-peach')}>
-              <Icon size={18} /> {label}
-            </NavLink>
-          ))}
+          {MENU.map((g) => {
+            const Icon = g.icon
+            if (!g.leaves) {
+              return (
+                <NavLink key={g.id} to={g.to!} end onClick={() => setOpen(false)}
+                  className={({ isActive }) => clsx('flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium', isActive ? 'bg-choc text-cream' : 'text-choc hover:bg-peach')}>
+                  <Icon size={18} /> {g.label}
+                </NavLink>
+              )
+            }
+            const leaves = g.leaves.filter((l) => !l.perm || can(l.perm))
+            if (leaves.length === 0) return null
+            const isOpen = expanded[g.id] ?? false
+            const inGroup = leaves.some((l) => pathname.startsWith(l.to))
+            return (
+              <div key={g.id}>
+                <button onClick={() => setExpanded({ ...expanded, [g.id]: !isOpen })} aria-expanded={isOpen}
+                  className={clsx('flex w-full items-center justify-between rounded-xl px-3 py-2 text-sm font-medium hover:bg-peach', inGroup ? 'text-velvet' : 'text-choc')}>
+                  <span className="flex items-center gap-3"><Icon size={18} /> {g.label}</span>
+                  {isOpen ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+                </button>
+                {isOpen && (
+                  <div className="ml-6 mt-0.5 space-y-0.5 border-l border-sand pl-3">
+                    {leaves.map((l) => (
+                      <NavLink key={l.to} to={l.to} onClick={() => setOpen(false)}
+                        className={({ isActive }) => clsx('block rounded-lg px-3 py-1.5 text-xs font-medium', isActive ? 'bg-choc text-cream' : 'text-choc-500 hover:bg-peach')}>
+                        {l.label}
+                      </NavLink>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )
+          })}
         </nav>
         <div className="eyebrow mb-2 mt-8">Coming soon</div>
         <ul className="space-y-1 text-sm text-choc-500">{soon.map((s) => <li key={s} className="px-3 py-1">{s}</li>)}</ul>
@@ -56,15 +100,16 @@ export default function Layout() {
       <div className="min-w-0">
         <header className="sticky top-0 z-20 flex items-center justify-between gap-3 border-b border-sand bg-cream/90 px-4 py-3 backdrop-blur lg:px-8">
           <button className="lg:hidden" aria-label="Open menu" onClick={() => setOpen(true)}><Menu /></button>
-          <div className="flex-1" />
+          <div className="min-w-0 flex-1 max-sm:invisible"><Breadcrumb items={crumbs} /></div>
           <button onClick={() => navigate('/alerts')} aria-label={`Alerts, ${unread} unread`} className="relative rounded-full p-2 hover:bg-peach/60">
             <Bell size={20} />
             {unread > 0 && <span className="absolute -right-0.5 -top-0.5 grid h-5 min-w-5 place-items-center rounded-full bg-velvet px-1 text-[0.65rem] font-semibold text-white">{unread}</span>}
           </button>
-          <label className="flex items-center gap-2 text-sm">
-            <span className="sr-only">Switch role</span>
-            <select value={user!.id} onChange={(e) => login(e.target.value)} className="rounded-full border border-sand bg-white px-3 py-1.5 text-sm">
-              {allUsers.map((u) => <option key={u.id} value={u.id}>{u.name} · {ROLE_LABELS[u.role]}</option>)}
+          <label className="flex items-center gap-2 rounded-full border border-sand bg-white py-1 pl-1 pr-3 text-sm">
+            <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-choc text-cream" aria-hidden><UserRound size={16} /></span>
+            <span className="sr-only">Switch user</span>
+            <select value={user!.id} onChange={(e) => login(e.target.value)} className="max-w-[8.5rem] bg-transparent py-0.5 text-sm focus:outline-none sm:max-w-none">
+              {allUsers.map((u) => <option key={u.id} value={u.id}>{u.name.replace(/ \(.*\)$/, '')} · {ROLE_LABELS[u.role]}</option>)}
             </select>
           </label>
           <button onClick={() => { logout(); navigate('/login') }} aria-label="Sign out" className="rounded-full p-2 hover:bg-peach/60"><LogOut size={18} /></button>

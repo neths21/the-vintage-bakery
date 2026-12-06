@@ -1,3 +1,4 @@
+import { CakeSlice } from 'lucide-react'
 import { Card, Loading, PageHeader } from '../../components/ui'
 import { Badge } from '../../components/ui'
 import { useAuth } from '../../app/AuthContext'
@@ -13,7 +14,11 @@ export default function Finished() {
       <PageHeader eyebrow="Canned desserts" title="Finished goods" />
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {data.map((p) => (
-          <Card key={p.id} className="p-5">
+          <Card key={p.id} className="overflow-hidden">
+            {p.imageUrl
+              ? <img src={p.imageUrl} alt={p.name} loading="lazy" className="aspect-square w-full object-cover" />
+              : <div className="grid aspect-square w-full place-items-center bg-peach/60 text-choc-500" aria-hidden><CakeSlice size={48} /></div>}
+            <div className="p-5">
             <div className="eyebrow mb-2">{p.sku}</div>
             <h2 className="font-display text-xl font-bold leading-tight">{p.name}</h2>
             <p className="mt-1 text-sm text-choc-500">{p.tagline}</p>
@@ -21,6 +26,7 @@ export default function Finished() {
             <div className="mt-3 flex items-center justify-between text-sm">
               <Badge tone={daysUntil(p.bestBefore) <= 14 ? 'warn' : 'ok'}>BB {day(p.bestBefore)}</Badge>
               {can('finished:read') && <span className="text-choc-500">{inr(p.wholesalePrice)} wholesale</span>}
+            </div>
             </div>
           </Card>
         ))}

@@ -1,21 +1,23 @@
 import { addDays, formatISO } from 'date-fns'
 import * as seed from '../mocks/seed'
 import type {
-  Batch, Category, FinishedProduct, Ingredient, PurchaseOrder, StockMovement, Supplier, User,
+  Batch, Category, Customer, FinishedProduct, Ingredient, ProductionRun, PurchaseOrder, Recipe, SalesOrder, StockMovement, Supplier, User,
 } from '../types'
 import type { ApiClient } from './api'
+import { batchCost, shortages, scaleByBatches } from './recipes'
+import { productShortfalls } from './orders'
 import { consumeFefo, deriveAlerts, signedQty } from './stock'
 
 interface Db {
   ingredients: Ingredient[]; batches: Batch[]; categories: Category[]; suppliers: Supplier[]
   movements: StockMovement[]; purchaseOrders: PurchaseOrder[]; finished: FinishedProduct[]
-  readAlerts: string[]
+  recipes: Recipe[]; productionRuns: ProductionRun[]; customers: Customer[]; salesOrders: SalesOrder[]; readAlerts: string[]
 }
-const KEY = 'vb-erp-db-v1'
+const KEY = 'vb-erp-db-v5'
 const fresh = (): Db => structuredClone({
   ingredients: seed.ingredients, batches: seed.batches, categories: seed.categories,
   suppliers: seed.suppliers, movements: seed.movements, purchaseOrders: seed.purchaseOrders,
-  finished: seed.finishedProducts, readAlerts: [] as string[],
+  finished: seed.finishedProducts, recipes: seed.recipes, productionRuns: seed.productionRuns, customers: seed.customers, salesOrders: seed.salesOrders, readAlerts: [] as string[],
 })
 const load = (): Db => {
   try { const raw = localStorage.getItem(KEY); if (raw) return JSON.parse(raw) as Db } catch { /* fall through */ }
@@ -69,8 +71,18 @@ export const mockApi: ApiClient = {
   listSuppliers: () => latency(db.suppliers),
   saveSupplier: async (s) => { const r = upsert(db.suppliers, s, 's'); persist(); return latency(r) },
   listMovements: () => latency(db.movements),
-  recordMovement: async ({ ingredientId, type, qty, note, by }) => {
-    const m = applyMovement(ingredientId, type, qty, note, by); persist(); return latency(m)
+  recordMovement: async ({ ingredientId, type, qty, note, by, lotNo, expiresAt }) => {
+    const ing = db.ingredients.find((i) => i.id === ingredientId)
+    if (!ing) throw new Error('Ingredient not found')
+    const m = applyMovement(ingredientId, type, qty, note, by)
+    if (type === 'purchase') {
+      // Stock received is a goods receipt, so it books a lot that FEFO can consume later.
+      db.batches.push({
+        id: uid('b'), ingredientId, lotNo: lotNo?.trim() || `${ing.sku.slice(0, 3)}-${Date.now().toString(36).slice(-5).toUpperCase()}`,
+        qty: Math.abs(qty), receivedAt: today(), expiresAt: expiresAt || formatISO(addDays(new Date(), ing.shelfLifeDays), { representation: 'date' }),
+      })
+    }
+    persist(); return latency(m)
   },
   listPurchaseOrders: () => latency(db.purchaseOrders),
   createPurchaseOrder: async ({ supplierId, expectedAt, items }) => {
@@ -100,6 +112,78 @@ export const mockApi: ApiClient = {
     po.status = 'received'; po.receivedAt = today(); persist(); return latency(po)
   },
   listFinishedProducts: () => latency(db.finished),
+  listRecipes: () => latency(db.recipes),
+  saveRecipe: async (r) => {
+    if (!db.finished.some((f) => f.id === r.productId)) throw new Error('Product not found')
+    if (db.recipes.some((x) => x.productId === r.productId && x.id !== r.id)) throw new Error('This product already has a recipe')
+    if (!(r.yieldUnits > 0)) throw new Error('Yield must be greater than zero')
+    if (!r.lines.length) throw new Error('Add at least one ingredient')
+    if (r.lines.some((l) => !db.ingredients.some((i) => i.id === l.ingredientId) || !(l.qty > 0))) throw new Error('Every line needs an ingredient and a quantity above zero')
+    if (new Set(r.lines.map((l) => l.ingredientId)).size !== r.lines.length) throw new Error('Each ingredient can appear only once')
+    const saved = upsert(db.recipes, r, 'r'); persist(); return latency(saved)
+  },
+  listProductionRuns: () => latency(db.productionRuns),
+  createProductionRun: async ({ productId, batches, plannedFor }) => {
+    const recipe = db.recipes.find((r) => r.productId === productId)
+    if (!recipe) throw new Error('This product has no recipe yet')
+    if (!Number.isInteger(batches) || batches < 1) throw new Error('Batches must be a whole number above zero')
+    const run: ProductionRun = {
+      id: uid('pr'), number: `PRD-${2000 + db.productionRuns.length + 1}`, productId, batches,
+      units: recipe.yieldUnits * batches, status: 'planned', plannedFor,
+    }
+    db.productionRuns.push(run); persist(); return latency(run)
+  },
+  completeProductionRun: async (id, by) => {
+    const run = db.productionRuns.find((r) => r.id === id)
+    if (!run) throw new Error('Run not found')
+    if (run.status !== 'planned') throw new Error('Only planned runs can be completed')
+    const recipe = db.recipes.find((r) => r.productId === run.productId)
+    const product = db.finished.find((f) => f.id === run.productId)
+    if (!recipe || !product) throw new Error('Recipe or product missing')
+    const need = scaleByBatches(recipe.lines, run.batches)
+    const short = shortages(need, db.ingredients)
+    if (short.length) throw new Error(`Not enough stock: ${short.map((s) => `${s.name} (short ${s.short} ${s.unit})`).join(', ')}`)
+    const cost = batchCost(need, db.ingredients)
+    for (const l of need) applyMovement(l.ingredientId, 'production', l.qty, `${run.number} production`, by)
+    product.unitsInStock += run.units
+    Object.assign(run, { status: 'completed', completedAt: today(), completedBy: by, totalCost: Math.round(cost) })
+    persist(); return latency(run)
+  },
+  cancelProductionRun: async (id) => {
+    const run = db.productionRuns.find((r) => r.id === id)
+    if (!run) throw new Error('Run not found')
+    if (run.status !== 'planned') throw new Error('Only planned runs can be cancelled')
+    run.status = 'cancelled'; persist(); return latency(run)
+  },
+  listCustomers: () => latency(db.customers),
+  saveCustomer: async (c) => {
+    if (!c.name.trim()) throw new Error('Name is required')
+    const r = upsert(db.customers, c, 'cu'); persist(); return latency(r)
+  },
+  listOrders: () => latency(db.salesOrders),
+  createOrder: async ({ customerId, deliverBy, items }) => {
+    if (!db.customers.some((c) => c.id === customerId)) throw new Error('Customer not found')
+    if (!items.length) throw new Error('Add at least one line item')
+    if (items.some((i) => !db.finished.some((f) => f.id === i.productId) || !Number.isInteger(i.qty) || i.qty < 1 || !(i.unitPrice >= 0))) throw new Error('Every line needs a product, a whole quantity above zero and a price')
+    const o: SalesOrder = { id: uid('so'), number: `SO-${3000 + db.salesOrders.length + 1}`, customerId, status: 'draft', items, createdAt: today(), deliverBy }
+    db.salesOrders.push(o); persist(); return latency(o)
+  },
+  setOrderStatus: async (id, status) => {
+    const o = db.salesOrders.find((x) => x.id === id)
+    if (!o) throw new Error('Order not found')
+    if (o.status === 'delivered' || o.status === 'cancelled') throw new Error('This order is closed')
+    if (status === 'confirmed' && o.status !== 'draft') throw new Error('Only draft orders can be confirmed')
+    o.status = status; persist(); return latency(o)
+  },
+  deliverOrder: async (id) => {
+    const o = db.salesOrders.find((x) => x.id === id)
+    if (!o) throw new Error('Order not found')
+    if (o.status !== 'confirmed') throw new Error('Only confirmed orders can be delivered')
+    const short = productShortfalls(o.items, db.finished)
+    if (short.length) throw new Error(`Not enough finished stock: ${short.map((s) => `${s.name} (short ${s.short})`).join(', ')}`)
+    for (const it of o.items) db.finished.find((f) => f.id === it.productId)!.unitsInStock -= it.qty
+    o.status = 'delivered'; o.deliveredAt = today(); persist(); return latency(o)
+  },
   listAlerts: () => latency(deriveAlerts(db.ingredients, db.batches, db.readAlerts)),
   markAlertRead: async (id) => { if (!db.readAlerts.includes(id)) db.readAlerts.push(id); persist(); return latency(undefined) },
   listUsers: () => latency(users),

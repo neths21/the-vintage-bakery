@@ -1,5 +1,8 @@
 import { addDays, formatISO, subDays } from 'date-fns'
 import type {
+  Customer, SalesOrder,
+  ProductionRun,
+  Recipe,
   Batch, Category, FinishedProduct, Ingredient, PurchaseOrder, StockMovement, Supplier,
 } from '../types'
 
@@ -83,4 +86,39 @@ export const finishedProducts: FinishedProduct[] = [
   { id: 'f2', sku: 'VB-BF-01', name: 'Black Forest', tagline: 'Chocolate sponge · coffee syrup · cherry compote', unitsInStock: 410, bestBefore: ahead(38), wholesalePrice: 92 },
   { id: 'f3', sku: 'VB-TM-01', name: 'Tiramisu', tagline: 'Coffee-soaked layers, mascarpone cream', unitsInStock: 85, bestBefore: ahead(30), wholesalePrice: 105 },
   { id: 'f4', sku: 'VB-CK-01', name: 'The OG Vintage Cookie', tagline: 'Gooey centre, dark chocolate pools', unitsInStock: 640, bestBefore: ahead(12), wholesalePrice: 48 },
+  { id: 'f5', sku: 'VB-DK-01', name: 'Dubai Kunafa Tiramisu', tagline: 'A little indulgence in every layer', unitsInStock: 120, bestBefore: ahead(28), wholesalePrice: 125, imageUrl: '/images/dubai-kunafa-tiramisu.jpg' },
+]
+
+const lines = (...l: [string, number][]) => l.map(([ingredientId, qty]) => ({ ingredientId, qty }))
+/** Quantities per batch of 100 cups. Cups (i11) and lids (i12) are one per cup. */
+export const recipes: Recipe[] = [
+  { id: 'r1', productId: 'f1', yieldUnits: 100, method: 'Bake red velvet sponge, crumble, layer with cream cheese frosting in cups, lid and chill.',
+    lines: lines(['i1', 4], ['i2', 3], ['i3', 2], ['i4', 5], ['i5', 3], ['i6', 0.3], ['i8', 0.2], ['i11', 100], ['i12', 100]) },
+  { id: 'r2', productId: 'f2', yieldUnits: 100, method: 'Bake chocolate sponge, soak with coffee syrup, layer with whipped cream and cherry compote.',
+    lines: lines(['i1', 3.5], ['i2', 3], ['i6', 0.8], ['i7', 1.5], ['i5', 6], ['i9', 4], ['i10', 1.5], ['i11', 100], ['i12', 100]) },
+  { id: 'r3', productId: 'f3', yieldUnits: 100, method: 'Soak sponge fingers in coffee syrup, layer with mascarpone style cream, dust with cocoa.',
+    lines: lines(['i1', 2], ['i2', 2], ['i4', 6], ['i5', 4], ['i6', 0.4], ['i10', 3], ['i11', 100], ['i12', 100]) },
+  { id: 'r4', productId: 'f4', yieldUnits: 100, method: 'Cream butter and sugar, fold in flour and chopped couverture, portion and bake until the centre stays gooey.',
+    lines: lines(['i1', 6], ['i2', 3], ['i3', 3], ['i6', 0.2], ['i7', 3], ['i11', 100], ['i12', 100]) },
+  { id: 'r5', productId: 'f5', yieldUnits: 100, method: 'Toast kunafa in butter, layer with cream cheese cream and coffee soaked sponge, finish with melted couverture.',
+    lines: lines(['i2', 2], ['i3', 2], ['i4', 4], ['i5', 4], ['i7', 1], ['i10', 2], ['i11', 100], ['i12', 100]) },
+]
+
+export const productionRuns: ProductionRun[] = [
+  { id: 'pr1', number: 'PRD-2001', productId: 'f1', batches: 2, units: 200, status: 'completed', plannedFor: ago(3), completedAt: ago(3), completedBy: 'Meena (Kitchen)', totalCost: 11280 },
+  { id: 'pr2', number: 'PRD-2002', productId: 'f4', batches: 1, units: 100, status: 'planned', plannedFor: ahead(1) },
+]
+
+export const customers: Customer[] = [
+  { id: 'cu1', name: 'Brew & Beans Cafe', contact: 'Demo Buyer One', phone: '+91 90000 00001', email: 'buyer1@example.com', city: 'Bengaluru', creditDays: 15 },
+  { id: 'cu2', name: 'Saffron Table Restaurant', contact: 'Demo Buyer Two', phone: '+91 90000 00002', email: 'buyer2@example.com', city: 'Hyderabad', creditDays: 30 },
+  { id: 'cu3', name: 'Corner Pantry Stores', contact: 'Demo Buyer Three', phone: '+91 90000 00003', email: 'buyer3@example.com', city: 'Chennai', creditDays: 7 },
+]
+export const salesOrders: SalesOrder[] = [
+  { id: 'so1', number: 'SO-3001', customerId: 'cu1', status: 'delivered', createdAt: ago(8), deliverBy: ago(5), deliveredAt: ago(5),
+    items: [{ productId: 'f1', qty: 60, unitPrice: 95 }, { productId: 'f4', qty: 100, unitPrice: 48 }] },
+  { id: 'so2', number: 'SO-3002', customerId: 'cu2', status: 'confirmed', createdAt: ago(2), deliverBy: ahead(2),
+    items: [{ productId: 'f3', qty: 40, unitPrice: 105 }, { productId: 'f5', qty: 50, unitPrice: 125 }] },
+  { id: 'so3', number: 'SO-3003', customerId: 'cu3', status: 'draft', createdAt: ago(0), deliverBy: ahead(5),
+    items: [{ productId: 'f2', qty: 80, unitPrice: 92 }] },
 ]

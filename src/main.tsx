@@ -13,6 +13,8 @@ import Finished from './features/inventory/Finished'
 import Ingredients, { IngredientDetail, IngredientForm, MovementForm } from './features/inventory/Ingredients'
 import Movements from './features/inventory/Movements'
 import PurchaseOrders, { PODetail, POForm } from './features/inventory/PurchaseOrders'
+import Production, { RunDetail, RunForm } from './features/production/Production'
+import Recipes, { RecipeDetail, RecipeForm } from './features/recipes/Recipes'
 import type { Permission } from './lib/permissions'
 import './index.css'
 
@@ -40,6 +42,13 @@ const router = createBrowserRouter([
       { path: 'categories', element: guard('inventory:write', <Categories />) },
       { path: 'categories/new', element: guard('inventory:write', <CategoryForm />) },
       { path: 'categories/:id', element: guard('inventory:write', <CategoryForm />) },
+      { path: 'recipes', element: guard('recipe:read', <Recipes />) },
+      { path: 'recipes/new', element: guard('recipe:write', <RecipeForm />) },
+      { path: 'recipes/:id', element: guard('recipe:read', <RecipeDetail />) },
+      { path: 'recipes/:id/edit', element: guard('recipe:write', <RecipeForm />) },
+      { path: 'production', element: guard('production:read', <Production />) },
+      { path: 'production/new', element: guard('production:write', <RunForm />) },
+      { path: 'production/:id', element: guard('production:read', <RunDetail />) },
       { path: 'alerts', element: <Alerts /> },
     ],
   },

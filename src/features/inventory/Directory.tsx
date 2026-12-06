@@ -47,9 +47,9 @@ function SupplierFields({ initial }: { initial?: Supplier }) {
   const save = useWrite(api.saveSupplier, () => nav('/suppliers'))
   return (
     <SubPage title={f.id ? f.name || 'Edit supplier' : 'Add supplier'} eyebrow="Procurement" backTo="/suppliers" backLabel="Suppliers">
-      <div className="space-y-3">
-        {SUP_KEYS.map((k) => <Field key={k} label={k}><Input value={f[k] ?? ''} onChange={(e) => setF({ ...f, [k]: e.target.value })} /></Field>)}
-        <div className="flex gap-2">
+      <div className="grid gap-x-4 gap-y-5 sm:grid-cols-2">
+        {SUP_KEYS.map((k) => <div key={k} className={k === 'name' ? 'sm:col-span-2' : ''}><Field label={k}><Input value={f[k] ?? ''} onChange={(e) => setF({ ...f, [k]: e.target.value })} /></Field></div>)}
+        <div className="flex gap-3 pt-1 sm:col-span-2">
           <Button disabled={!f.name || save.isPending} onClick={() => save.mutate({ name: '', contact: '', phone: '', email: '', city: '', ...f })}>Save</Button>
           <Button variant="ghost" onClick={() => nav('/suppliers')}>Cancel</Button>
         </div>
@@ -95,10 +95,10 @@ function CategoryFields({ initial }: { initial?: Category }) {
   const save = useWrite(api.saveCategory, () => nav('/categories'))
   return (
     <SubPage title={f.id ? f.name || 'Edit category' : 'Add category'} eyebrow="Inventory" backTo="/categories" backLabel="Categories">
-      <div className="space-y-3">
+      <div className="grid gap-x-4 gap-y-5 sm:grid-cols-2">
         <Field label="Name"><Input value={f.name ?? ''} onChange={(e) => setF({ ...f, name: e.target.value })} /></Field>
         <Field label="Description"><Input value={f.description ?? ''} onChange={(e) => setF({ ...f, description: e.target.value })} /></Field>
-        <div className="flex gap-2">
+        <div className="flex gap-3 pt-1 sm:col-span-2">
           <Button disabled={!f.name || save.isPending} onClick={() => save.mutate({ name: '', description: '', ...f })}>Save</Button>
           <Button variant="ghost" onClick={() => nav('/categories')}>Cancel</Button>
         </div>

@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { Check, Plus, Trash2 } from 'lucide-react'
 import { useAuth } from '../../app/AuthContext'
-import { Badge, Button, Card, EmptyState, Field, Input, Loading, PageHeader, Select, SubPage, Table } from '../../components/ui'
+import { Badge, Button, Card, EmptyState, Field, InfoRow, Input, Kpi, KpiRow, Loading, PageHeader, Select, SubPage, Table } from '../../components/ui'
 import { day, inr, num } from '../../lib/format'
 import { api } from '../../services'
 import { poTotal } from '../../services/stock'
@@ -54,10 +54,26 @@ export function PODetail() {
   if (!pos.data) return <Loading />
   const po = pos.data.find((p) => p.id === id)
   if (!po) return <SubPage title="Order not found" backTo="/purchase-orders" backLabel="Purchase orders"><EmptyState title="This purchase order does not exist" /></SubPage>
+  const supplier = sups.find((s) => s.id === po.supplierId)
+  const showCost = can('cost:view')
   const opt = { onError: (e: Error) => setErr(e.message) }
+  const actions = (
+    <>
+      {po.status === 'draft' && can('po:write') && <Button variant="ghost" onClick={() => status.mutate({ id: po.id, s: 'approved' }, opt)}>Approve</Button>}
+      {po.status === 'approved' && can('po:receive') && <Button onClick={() => receive.mutate(po.id, opt)}>Receive stock</Button>}
+      {(po.status === 'draft' || po.status === 'approved') && can('po:write') && <Button variant="danger" onClick={() => status.mutate({ id: po.id, s: 'cancelled' }, opt)}>Cancel order</Button>}
+    </>
+  )
   return (
-    <SubPage title={po.number} eyebrow={sups.find((s) => s.id === po.supplierId)?.name} backTo="/purchase-orders" backLabel="Purchase orders">
-      <ol className="mb-5 flex gap-2 text-xs" aria-label="Status">
+    <SubPage bare title={po.number} subtitle={`${supplier?.name ?? ''} · created ${day(po.createdAt)}`} backTo="/purchase-orders" backLabel="Back to Purchase orders" actions={actions}>
+      {err && <p role="alert" className="mb-3 text-sm text-velvet">{err}</p>}
+      <KpiRow>
+        {showCost ? <Kpi label="Order total" value={inr(poTotal(po.items))} sub={`${po.items.length} line items`} /> : <Kpi label="Line items" value={String(po.items.length)} />}
+        <Kpi label="Status" value={po.status} tone={po.status === 'cancelled' ? 'velvet' : po.status === 'received' ? 'choc' : 'amber'} />
+        <Kpi label="Expected delivery" value={day(po.expectedAt)} />
+        <Kpi label="Received" value={po.receivedAt ? day(po.receivedAt) : 'Pending'} />
+      </KpiRow>
+      <ol className="mb-4 flex gap-2 text-xs" aria-label="Status">
         {STEPS.map((s) => (
           <li key={s} className={`flex items-center gap-1 rounded-full px-3 py-1 ${STEPS.indexOf(po.status) >= STEPS.indexOf(s) && po.status !== 'cancelled' ? 'bg-choc text-cream' : 'bg-peach/60'}`}>
             {STEPS.indexOf(po.status) >= STEPS.indexOf(s) && po.status !== 'cancelled' && <Check size={12} />}{s}
@@ -65,19 +81,19 @@ export function PODetail() {
         ))}
         {po.status === 'cancelled' && <Badge tone="bad">cancelled</Badge>}
       </ol>
-      <p className="mb-4 text-sm text-choc-500">Expected {day(po.expectedAt)}{po.receivedAt ? ` · received ${day(po.receivedAt)}` : ''}</p>
-      <ul className="mb-5 space-y-1 text-sm">
-        {po.items.map((it, i) => {
-          const g = ings.find((x) => x.id === it.ingredientId)
-          return <li key={i} className="flex justify-between"><span>{g?.name} · {num(it.qty)} {g?.unit}</span><span className="tabular-nums">{inr(it.qty * it.unitCost)}</span></li>
-        })}
-        <li className="flex justify-between border-t border-sand pt-2 font-semibold"><span>Total</span><span>{inr(poTotal(po.items))}</span></li>
-      </ul>
-      {err && <p role="alert" className="mb-2 text-sm text-velvet">{err}</p>}
-      <div className="flex flex-wrap gap-2">
-        {po.status === 'draft' && can('po:write') && <Button onClick={() => status.mutate({ id: po.id, s: 'approved' }, opt)}>Approve</Button>}
-        {po.status === 'approved' && can('po:receive') && <Button onClick={() => receive.mutate(po.id, opt)}>Receive stock</Button>}
-        {(po.status === 'draft' || po.status === 'approved') && can('po:write') && <Button variant="danger" onClick={() => status.mutate({ id: po.id, s: 'cancelled' }, opt)}>Cancel order</Button>}
+      <div className="grid gap-4 xl:grid-cols-[2fr_1fr]">
+        <Card title="Line items">
+          {po.items.map((it, i) => {
+            const g = ings.find((x) => x.id === it.ingredientId)
+            return <InfoRow key={i} label={`${g?.name ?? ''} · ${num(it.qty)} ${g?.unit ?? ''}`} value={showCost ? inr(it.qty * it.unitCost) : ''} />
+          })}
+          {showCost && <InfoRow label="Total" value={inr(poTotal(po.items))} />}
+        </Card>
+        <Card title="Supplier">
+          <InfoRow label="Name" value={supplier?.name ?? 'n/a'} />
+          <InfoRow label="Contact" value={supplier?.contact ?? 'n/a'} />
+          <InfoRow label="Phone" value={supplier?.phone ?? 'n/a'} />
+        </Card>
       </div>
     </SubPage>
   )
@@ -85,6 +101,7 @@ export function PODetail() {
 
 export function POForm() {
   const nav = useNavigate()
+  const { can } = useAuth()
   const sups = useSuppliers().data ?? []
   const ings = useIngredients().data ?? []
   const [supplierId, setSupplierId] = useState('')
@@ -101,11 +118,23 @@ export function POForm() {
     create.mutate({ supplierId, expectedAt, items }, { onError: (e) => setErr(e.message) })
   }
   return (
-    <SubPage title="New purchase order" eyebrow="Procurement" backTo="/purchase-orders" backLabel="Purchase orders">
-      <div className="space-y-3">
+    <SubPage title="New purchase order" eyebrow="Procurement" backTo="/purchase-orders" backLabel="Purchase orders"
+      aside={
+        <Card title="Order summary">
+          <InfoRow label="Supplier" value={sups.find((s) => s.id === supplierId)?.name ?? 'Not chosen'} />
+          <InfoRow label="Contact" value={sups.find((s) => s.id === supplierId)?.contact ?? 'n/a'} />
+          <InfoRow label="Expected" value={expectedAt ? day(expectedAt) : 'Not set'} />
+          <InfoRow label="Line items" value={String(items.length)} />
+          {can('cost:view') && <InfoRow label="Total" value={<span className="font-display text-lg">{inr(poTotal(items))}</span>} />}
+        </Card>
+      }>
+      <div className="space-y-5">
+        <div className="grid gap-x-4 gap-y-5 sm:grid-cols-2">
         <Field label="Supplier"><Select value={supplierId} onChange={(e) => { setSupplierId(e.target.value); setItems([]) }}>
           <option value="">Select…</option>{sups.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</Select></Field>
         <Field label="Expected delivery"><Input type="date" value={expectedAt} onChange={(e) => setExpectedAt(e.target.value)} /></Field>
+        </div>
+        <div className="space-y-3">
         <div className="eyebrow">Line items</div>
         {items.map((it, idx) => (
           <div key={idx} className="flex items-center gap-2">
@@ -116,9 +145,9 @@ export function POForm() {
           </div>
         ))}
         <Button variant="ghost" onClick={add} disabled={!supplierId}><Plus size={14} /> Add line</Button>
-        <div className="text-right font-semibold">{inr(poTotal(items))}</div>
+        </div>
         {err && <p role="alert" className="text-sm text-velvet">{err}</p>}
-        <div className="flex gap-2"><Button onClick={submit} disabled={create.isPending}>Create draft</Button><Button variant="ghost" onClick={() => nav('/purchase-orders')}>Cancel</Button></div>
+        <div className="flex gap-3 border-t border-sand pt-5"><Button onClick={submit} disabled={create.isPending}>Create draft</Button><Button variant="ghost" onClick={() => nav('/purchase-orders')}>Cancel</Button></div>
       </div>
     </SubPage>
   )
