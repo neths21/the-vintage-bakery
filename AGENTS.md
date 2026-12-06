@@ -59,7 +59,7 @@ Run typecheck, tests and lint after every change. Report failures honestly; don'
 ## Git
 - Always ask the user for permission before every commit, and commit only after they say yes. Approval for one commit does not cover the next. Never push unless asked. Never skip hooks.
 - Never add a Co-Authored-By line or any Claude attribution to commits or PR descriptions. Commits carry only the user's authorship.
-- Small, focused commits with imperative messages.
+- Small, focused commits. Commit messages are a single line, imperative, no body (aim for 72 characters or fewer).
 - Don't commit `dist/`, `node_modules/`, or `.env*`.
 
 ## Scope
