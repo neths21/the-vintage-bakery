@@ -1,0 +1,46 @@
+@import "tailwindcss";
+@import "@fontsource/abril-fatface/400.css";
+@import "@fontsource/pacifico/400.css";
+@import "@fontsource/oswald/500.css";
+@import "@fontsource/oswald/700.css";
+@import "@fontsource-variable/inter";
+
+@theme {
+  --color-cream: #f6ede2;
+  --color-cream-100: #fbf6ef;
+  --color-peach: #ebd3bf;
+  --color-sand: #e3d2bf;
+  --color-choc: #4a2a15;
+  --color-choc-700: #6b3e22;
+  --color-choc-500: #8a6b55;
+  --color-velvet: #b3262b;
+  --color-velvet-100: #f6dcdc;
+  --color-fern: #1f7a4a;
+  --color-fern-100: #d9eee2;
+  --color-amber: #b7791f;
+  --color-amber-100: #f8e8c8;
+  --color-ink: #14110f;
+  --font-display: "Abril Fatface", Georgia, serif;
+  --font-cond: "Oswald", "Arial Narrow", sans-serif;
+  --font-script: "Pacifico", cursive;
+  --font-sans: "Inter Variable", system-ui, sans-serif;
+}
+
+body {
+  background: var(--color-cream);
+  color: var(--color-choc);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  font-synthesis-weight: none;
+}
+.eyebrow {
+  font-size: 0.68rem;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--color-choc-500);
+  font-weight: 500;
+}
+:focus-visible { outline: 2px solid var(--color-velvet); outline-offset: 2px; }
+
+h1, h2, h3 { font-family: var(--font-display); font-weight: 400; letter-spacing: 0.005em; }
+th, .eyebrow { font-family: var(--font-sans); }

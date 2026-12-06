@@ -1,0 +1,20 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { api } from '../services'
+
+export const useIngredients = () => useQuery({ queryKey: ['ingredients'], queryFn: api.listIngredients })
+export const useBatches = () => useQuery({ queryKey: ['batches'], queryFn: api.listBatches })
+export const useCategories = () => useQuery({ queryKey: ['categories'], queryFn: api.listCategories })
+export const useSuppliers = () => useQuery({ queryKey: ['suppliers'], queryFn: api.listSuppliers })
+export const useMovements = () => useQuery({ queryKey: ['movements'], queryFn: api.listMovements })
+export const usePOs = () => useQuery({ queryKey: ['pos'], queryFn: api.listPurchaseOrders })
+export const useFinished = () => useQuery({ queryKey: ['finished'], queryFn: api.listFinishedProducts })
+export const useAlerts = () => useQuery({ queryKey: ['alerts'], queryFn: api.listAlerts })
+
+/** Any write can touch stock, batches, alerts — invalidate the whole inventory graph. */
+export function useWrite<A, R>(fn: (a: A) => Promise<R>, onDone?: (r: R) => void) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: fn,
+    onSuccess: (r) => { void qc.invalidateQueries(); onDone?.(r) },
+  })
+}
