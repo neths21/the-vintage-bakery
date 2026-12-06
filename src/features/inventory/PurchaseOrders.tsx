@@ -68,26 +68,35 @@ export function PODetail() {
     <SubPage bare title={po.number} subtitle={`${supplier?.name ?? ''} · created ${day(po.createdAt)}`} backTo="/purchase-orders" backLabel="Back to Purchase orders" actions={actions}>
       {err && <p role="alert" className="mb-3 text-sm text-velvet">{err}</p>}
       <KpiRow>
-        {showCost ? <Kpi label="Order total" value={inr(poTotal(po.items))} sub={`${po.items.length} line items`} /> : <Kpi label="Line items" value={String(po.items.length)} />}
-        <Kpi label="Status" value={po.status} tone={po.status === 'cancelled' ? 'velvet' : po.status === 'received' ? 'choc' : 'amber'} />
+        {showCost ? <Kpi label="Order total" value={inr(poTotal(po.items))} sub={`${po.items.length} line ${po.items.length === 1 ? 'item' : 'items'}`} /> : <Kpi label="Line items" value={String(po.items.length)} />}
+        <Kpi label="Status" value={po.status[0].toUpperCase() + po.status.slice(1)} tone={po.status === 'cancelled' ? 'velvet' : po.status === 'received' ? 'choc' : 'amber'} />
         <Kpi label="Expected delivery" value={day(po.expectedAt)} />
         <Kpi label="Received" value={po.receivedAt ? day(po.receivedAt) : 'Pending'} />
       </KpiRow>
       <ol className="mb-4 flex gap-2 text-xs" aria-label="Status">
         {STEPS.map((s) => (
           <li key={s} className={`flex items-center gap-1 rounded-full px-3 py-1 ${STEPS.indexOf(po.status) >= STEPS.indexOf(s) && po.status !== 'cancelled' ? 'bg-choc text-cream' : 'bg-peach/60'}`}>
-            {STEPS.indexOf(po.status) >= STEPS.indexOf(s) && po.status !== 'cancelled' && <Check size={12} />}{s}
+            {STEPS.indexOf(po.status) >= STEPS.indexOf(s) && po.status !== 'cancelled' && <Check size={12} />}<span className="capitalize">{s}</span>
           </li>
         ))}
-        {po.status === 'cancelled' && <Badge tone="bad">cancelled</Badge>}
+        {po.status === 'cancelled' && <Badge tone="bad">Cancelled</Badge>}
       </ol>
       <div className="grid gap-4 xl:grid-cols-[2fr_1fr]">
         <Card title="Line items">
-          {po.items.map((it, i) => {
-            const g = ings.find((x) => x.id === it.ingredientId)
-            return <InfoRow key={i} label={`${g?.name ?? ''} · ${num(it.qty)} ${g?.unit ?? ''}`} value={showCost ? inr(it.qty * it.unitCost) : ''} />
-          })}
-          {showCost && <InfoRow label="Total" value={inr(poTotal(po.items))} />}
+          <Table head={['Item', 'Quantity', ...(showCost ? ['Unit cost', 'Line total'] : [])]}>
+            {po.items.map((it, i) => {
+              const g = ings.find((x) => x.id === it.ingredientId)
+              return (
+                <tr key={i}>
+                  <td className="px-4 py-3 font-medium">{g?.name ?? 'Unknown item'}</td>
+                  <td className="whitespace-nowrap px-4 py-3 tabular-nums">{num(it.qty)} {g?.unit}</td>
+                  {showCost && <td className="whitespace-nowrap px-4 py-3 tabular-nums">{inr(it.unitCost)}</td>}
+                  {showCost && <td className="whitespace-nowrap px-4 py-3 tabular-nums">{inr(it.qty * it.unitCost)}</td>}
+                </tr>
+              )
+            })}
+            {showCost && <tr className="font-semibold"><td className="px-4 py-3" colSpan={3}>Total</td><td className="whitespace-nowrap px-4 py-3 tabular-nums">{inr(poTotal(po.items))}</td></tr>}
+          </Table>
         </Card>
         <Card title="Supplier">
           <InfoRow label="Name" value={supplier?.name ?? 'n/a'} />

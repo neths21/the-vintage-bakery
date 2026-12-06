@@ -49,6 +49,10 @@ export const users: User[] = [
   { id: 'u5', name: 'Guest', role: 'viewer' },
 ]
 
+/** Next document number: one above the highest existing one, so numbers never repeat. */
+const nextNumber = (existing: string[], base: number) =>
+  Math.max(base, ...existing.map((n) => Number(n.replace(/\D/g, '')) || 0)) + 1
+
 function applyMovement(ingredientId: string, type: StockMovement['type'], qty: number, note: string, by: string, unitCost?: number): StockMovement {
   const ing = db.ingredients.find((i) => i.id === ingredientId)
   if (!ing) throw new Error('Ingredient not found')
@@ -87,7 +91,7 @@ export const mockApi: ApiClient = {
   listPurchaseOrders: () => latency(db.purchaseOrders),
   createPurchaseOrder: async ({ supplierId, expectedAt, items }) => {
     if (!items.length) throw new Error('Add at least one line item')
-    const n = 1000 + db.purchaseOrders.length + 1
+    const n = nextNumber(db.purchaseOrders.map((p) => p.number), 1000)
     const po: PurchaseOrder = { id: uid('p'), number: `PO-${n}`, supplierId, status: 'draft', items, createdAt: today(), expectedAt }
     db.purchaseOrders.push(po); persist(); return latency(po)
   },
@@ -128,7 +132,7 @@ export const mockApi: ApiClient = {
     if (!recipe) throw new Error('This product has no recipe yet')
     if (!Number.isInteger(batches) || batches < 1) throw new Error('Batches must be a whole number above zero')
     const run: ProductionRun = {
-      id: uid('pr'), number: `PRD-${2000 + db.productionRuns.length + 1}`, productId, batches,
+      id: uid('pr'), number: `PRD-${nextNumber(db.productionRuns.map((r) => r.number), 2000)}`, productId, batches,
       units: recipe.yieldUnits * batches, status: 'planned', plannedFor,
     }
     db.productionRuns.push(run); persist(); return latency(run)
@@ -165,7 +169,7 @@ export const mockApi: ApiClient = {
     if (!db.customers.some((c) => c.id === customerId)) throw new Error('Customer not found')
     if (!items.length) throw new Error('Add at least one line item')
     if (items.some((i) => !db.finished.some((f) => f.id === i.productId) || !Number.isInteger(i.qty) || i.qty < 1 || !(i.unitPrice >= 0))) throw new Error('Every line needs a product, a whole quantity above zero and a price')
-    const o: SalesOrder = { id: uid('so'), number: `SO-${3000 + db.salesOrders.length + 1}`, customerId, status: 'draft', items, createdAt: today(), deliverBy }
+    const o: SalesOrder = { id: uid('so'), number: `SO-${nextNumber(db.salesOrders.map((o) => o.number), 3000)}`, customerId, status: 'draft', items, createdAt: today(), deliverBy }
     db.salesOrders.push(o); persist(); return latency(o)
   },
   setOrderStatus: async (id, status) => {

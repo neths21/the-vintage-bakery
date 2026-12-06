@@ -149,13 +149,13 @@ export function IngredientDetail() {
           <InfoRow label="Category" value={cats.find((c) => c.id === live.categoryId)?.name ?? 'n/a'} />
           <InfoRow label="Unit" value={live.unit} />
           <InfoRow label="Status" value={<StatusBadge i={live} />} />
-          <InfoRow label="Storage" value={live.storage} />
+          <InfoRow label="Storage" value={<span className="capitalize">{live.storage}</span>} />
           <InfoRow label="Shelf life" value={`${live.shelfLifeDays} days`} />
         </Card>
         <div className="flex flex-col gap-4">
           <Card title="Supplier">
             <InfoRow label="Name" value={supplier?.name ?? 'n/a'} />
-            <InfoRow label="Contact" value={supplier ? `${supplier.contact} · ${supplier.phone}` : 'n/a'} />
+            <InfoRow label="Contact" value={supplier ? [supplier.contact, supplier.phone].filter(Boolean).join(' · ') || 'n/a' : 'n/a'} />
             {showCost && <InfoRow label="Cost per unit" value={inr(live.costPerUnit)} />}
           </Card>
           <Card title="Batches" actions={<span className="text-xs text-choc-500">Earliest expiry first</span>}>
