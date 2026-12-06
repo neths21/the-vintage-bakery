@@ -21,7 +21,7 @@ export default function PurchaseOrders() {
   return (
     <>
       <PageHeader eyebrow="Procurement" title="Purchase orders">
-        {can('po:write') && <Link to="/purchase-orders/new"><Button><Plus size={16} /> New PO</Button></Link>}
+        {can('po:write') && <Link to="/purchase-orders/new"><Button><Plus size={16} /> New purchase order</Button></Link>}
       </PageHeader>
       <Card>
         {data.length === 0 ? <EmptyState title="No purchase orders" /> : (
@@ -49,7 +49,7 @@ export function PODetail() {
   const sups = useSuppliers().data ?? []
   const { can, user } = useAuth()
   const [err, setErr] = useState('')
-  const status = useWrite((a: { id: string; s: 'draft' | 'approved' | 'cancelled' }) => api.setPurchaseOrderStatus(a.id, a.s))
+  const status = useWrite((a: { id: string; s: 'approved' | 'cancelled' }) => api.setPurchaseOrderStatus(a.id, a.s))
   const receive = useWrite((poId: string) => api.receivePurchaseOrder(poId, user!.name))
   if (!pos.data) return <Loading />
   const po = pos.data.find((p) => p.id === id)
@@ -65,7 +65,7 @@ export function PODetail() {
     </>
   )
   return (
-    <SubPage bare title={po.number} subtitle={`${supplier?.name ?? ''} · created ${day(po.createdAt)}`} backTo="/purchase-orders" backLabel="Back to Purchase orders" actions={actions}>
+    <SubPage bare title={po.number} subtitle={`${supplier?.name ?? ''} · created ${day(po.createdAt)}`} backTo="/purchase-orders" backLabel="Purchase orders" actions={actions} deletePath={can('po:write') ? `/purchase-orders/${po.id}/delete` : undefined}>
       {err && <p role="alert" className="mb-3 text-sm text-velvet">{err}</p>}
       <KpiRow>
         {showCost ? <Kpi label="Order total" value={inr(poTotal(po.items))} sub={`${po.items.length} line ${po.items.length === 1 ? 'item' : 'items'}`} /> : <Kpi label="Line items" value={String(po.items.length)} />}

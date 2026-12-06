@@ -6,8 +6,9 @@ import { Badge, Button, Card, EmptyState, Field, InfoRow, Input, Kpi, KpiRow, Lo
 import { inr, num } from '../../lib/format'
 import { api } from '../../services'
 import { batchCost, batchesPossible, costPerUnit, lineCost, marginPct, scaleLines } from '../../services/recipes'
+import { withUsableStock } from '../../services/stock'
 import type { FinishedProduct, Ingredient, Recipe, RecipeLine } from '../../types'
-import { useFinished, useIngredients, useRecipes, useWrite } from '../hooks'
+import { useBatches, useFinished, useIngredients, useRecipes, useWrite } from '../hooks'
 
 const marginTone = (m: number) => (m >= 40 ? 'ok' : m >= 20 ? 'warn' : 'bad')
 
@@ -15,10 +16,12 @@ export default function Recipes() {
   const recipes = useRecipes()
   const products = useFinished()
   const ings = useIngredients()
+  const batches = useBatches()
   const { can } = useAuth()
   const nav = useNavigate()
   if (recipes.isError || products.isError || ings.isError) return <p role="alert" className="p-10 text-center text-sm text-velvet">Could not load recipes. Please retry.</p>
-  if (!recipes.data || !products.data || !ings.data) return <Loading />
+  if (!recipes.data || !products.data || !ings.data || !batches.data) return <Loading />
+  const usable = withUsableStock(ings.data, batches.data)
   const showCost = can('cost:view')
   const missing = products.data.filter((p) => !recipes.data.some((r) => r.productId === p.id)).length
 
@@ -32,7 +35,7 @@ export default function Recipes() {
           <Table head={['Product', 'Yield', 'Ingredients', 'Stock covers', ...(showCost ? ['Cost per cup', 'Margin'] : [])]}>
             {recipes.data.map((r) => {
               const p = products.data.find((x) => x.id === r.productId)
-              const possible = batchesPossible(r.lines, ings.data)
+              const possible = batchesPossible(r.lines, usable)
               const unit = costPerUnit(r, ings.data)
               const margin = marginPct(p?.wholesalePrice ?? 0, unit)
               return (
@@ -58,23 +61,25 @@ export function RecipeDetail() {
   const recipes = useRecipes()
   const products = useFinished()
   const ings = useIngredients()
+  const batches = useBatches()
   const { can } = useAuth()
   const [target, setTarget] = useState('')
-  if (!recipes.data || !products.data || !ings.data) return <Loading />
+  if (!recipes.data || !products.data || !ings.data || !batches.data) return <Loading />
+  const usable = withUsableStock(ings.data, batches.data)
   const r = recipes.data.find((x) => x.id === id)
   if (!r) return <SubPage title="Recipe not found" backTo="/recipes" backLabel="Recipes"><EmptyState title="This recipe does not exist" /></SubPage>
   const p = products.data.find((x) => x.id === r.productId)
   const showCost = can('cost:view')
   const unit = costPerUnit(r, ings.data)
   const price = p?.wholesalePrice ?? 0
-  const possible = batchesPossible(r.lines, ings.data)
+  const possible = batchesPossible(r.lines, usable)
   const limiting = ings.data.find((i) => i.id === possible.limitingId)
   const units = Number(target)
   const lines: RecipeLine[] = units > 0 ? scaleLines(r, units) : r.lines
-  const ingName = (lid: string) => ings.data.find((i) => i.id === lid)
+  const ingName = (lid: string) => usable.find((i) => i.id === lid)
 
   return (
-    <SubPage bare title={p?.name ?? 'Recipe'} subtitle={p?.sku} backTo="/recipes" backLabel="Back to Recipes"
+    <SubPage bare title={p?.name ?? 'Recipe'} subtitle={p?.sku} backTo="/recipes" backLabel="Recipes" deletePath={can('recipe:write') ? `/recipes/${r.id}/delete` : undefined}
       actions={can('recipe:write') ? <Link to={`/recipes/${r.id}/edit`}><Button>Edit recipe</Button></Link> : undefined}>
       <KpiRow>
         <Kpi label="Batch yield" value={num(r.yieldUnits)} sub="cups per batch" />
@@ -85,7 +90,7 @@ export function RecipeDetail() {
       <div className="grid gap-4 xl:grid-cols-[2fr_1fr]">
         <Card title="Ingredients" actions={<label className="flex items-center gap-2 text-xs text-choc-500">Scale to
           <Input aria-label="Target cups" type="number" min="1" inputMode="numeric" placeholder={`${r.yieldUnits}`} value={target} onChange={(e) => setTarget(e.target.value)} className="w-24" /> cups</label>}>
-          <Table compact head={['Ingredient', 'Needed', 'On hand', ...(showCost ? ['Line cost'] : [])]}>
+          <Table compact head={['Ingredient', 'Needed', 'Usable stock', ...(showCost ? ['Line cost'] : [])]}>
             {lines.map((l) => {
               const i = ingName(l.ingredientId)
               return (

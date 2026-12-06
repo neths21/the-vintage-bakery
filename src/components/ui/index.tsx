@@ -1,7 +1,7 @@
 import clsx from 'clsx'
-import { ArrowLeft, ChevronRight } from 'lucide-react'
-import { Link } from 'react-router-dom'
-import { Fragment, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes } from 'react'
+import { ArrowLeft, ChevronRight, LayoutGrid, List, Trash2, Upload } from 'lucide-react'
+import { Link, useSearchParams } from 'react-router-dom'
+import { useState, Fragment, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes } from 'react'
 
 export function Card({ className, title, actions, children }: { className?: string; title?: string; actions?: ReactNode; children: ReactNode }) {
   return (
@@ -89,7 +89,7 @@ const tones = {
   ok: 'bg-fern-100 text-fern', warn: 'bg-amber-100 text-amber', bad: 'bg-velvet-100 text-velvet', neutral: 'bg-peach/70 text-choc-700',
 }
 export function Badge({ tone = 'neutral', children }: { tone?: keyof typeof tones; children: ReactNode }) {
-  return <span className={clsx('inline-block whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-medium', tones[tone])}>{children}</span>
+  return <span className={clsx('inline-block whitespace-nowrap rounded-full first-letter:uppercase px-2.5 py-0.5 text-xs font-medium', tones[tone])}>{children}</span>
 }
 
 export function Field({ label, error, children }: { label: string; error?: string; children: ReactNode }) {
@@ -105,30 +105,36 @@ const inputCls = 'w-full rounded-xl border border-sand bg-white px-3 py-2 text-s
 export const Input = (p: InputHTMLAttributes<HTMLInputElement>) => <input {...p} className={clsx(inputCls, p.className)} />
 export const Select = (p: SelectHTMLAttributes<HTMLSelectElement>) => <select {...p} className={clsx(inputCls, p.className)} />
 
-export function SubPage({ title, subtitle, eyebrow, backTo, backLabel, actions, bare, aside, children }: {
-  title: string; subtitle?: string; eyebrow?: string; backTo: string; backLabel: string; actions?: ReactNode; bare?: boolean; aside?: ReactNode; children: ReactNode
+export function SubPage({ title, subtitle, eyebrow, backTo, backLabel, actions, deletePath, bare, aside, children }: {
+  title: string; subtitle?: string; eyebrow?: string; backTo: string; backLabel: string; actions?: ReactNode
+  /** Route of the delete confirm subpage. Pass it only when the user may delete. */
+  deletePath?: string; bare?: boolean; aside?: ReactNode; children: ReactNode
 }) {
+  // Same Back button, top right of the header, on every subpage. Delete sits before it.
+  const back = (
+    <>
+      {deletePath && (
+        <Link to={deletePath} className="inline-flex items-center gap-1.5 rounded-full border border-velvet/40 bg-cream-100 px-3.5 py-2 text-sm font-medium text-velvet hover:bg-velvet/10">
+          <Trash2 size={15} /> Delete
+        </Link>
+      )}
+      <Link to={backTo} className="inline-flex items-center gap-1.5 rounded-full border border-sand bg-cream-100 px-3.5 py-2 text-sm font-medium text-choc hover:bg-peach/50">
+        <ArrowLeft size={15} /> Back to {backLabel.replace(/^Back to /, '')}
+      </Link>
+    </>
+  )
   if (bare) {
-    // Detail page: header with actions and Back on the right, then free-form cards.
     return (
       <div>
-        <PageHeader title={title} subtitle={subtitle}>
-          {actions}
-          <Link to={backTo} className="inline-flex items-center gap-1.5 rounded-full border border-sand bg-cream-100 px-3.5 py-2 text-sm font-medium text-choc hover:bg-peach/50">
-            <ArrowLeft size={15} /> {backLabel}
-          </Link>
-        </PageHeader>
+        <PageHeader title={title} subtitle={subtitle}>{actions}{back}</PageHeader>
         {children}
       </div>
     )
   }
   return (
     <div>
-      <Link to={backTo} className="mb-5 inline-flex items-center gap-1 text-sm text-choc-500 hover:text-choc">
-        <ArrowLeft size={16} /> {backLabel}
-      </Link>
-      <PageHeader eyebrow={eyebrow} title={title} />
-      <div className={clsx('grid items-start gap-6', aside ? 'max-w-5xl xl:grid-cols-[minmax(0,1fr)_20rem]' : 'max-w-3xl')}>
+      <PageHeader eyebrow={eyebrow} title={title}>{back}</PageHeader>
+      <div className={clsx('grid items-start gap-6', aside && 'xl:grid-cols-[minmax(0,1fr)_22rem]')}>
         <Card className="p-6 sm:p-8">{children}</Card>
         {aside}
       </div>
@@ -138,7 +144,7 @@ export function SubPage({ title, subtitle, eyebrow, backTo, backLabel, actions, 
 
 export function Table({ head, children, compact }: { head: ReactNode[]; children: ReactNode; compact?: boolean }) {
   return (
-    <div className={clsx('overflow-x-auto', compact && '[&_td]:px-3 [&_th]:px-3')}>
+    <div className={clsx('overflow-x-auto', compact && '[&_td]:px-3 [&_th]:px-3 [&_td:first-child]:pl-5 [&_th:first-child]:pl-5 [&_td:last-child]:pr-5 [&_th:last-child]:pr-5')}>
       <table className="w-full text-left text-sm">
         <thead><tr className="border-b border-sand">{head.map((h, i) => <th key={i} className="eyebrow whitespace-nowrap px-4 py-3 font-medium">{h}</th>)}</tr></thead>
         <tbody className="divide-y divide-sand/70">{children}</tbody>
@@ -157,3 +163,56 @@ export function EmptyState({ title, hint }: { title: string; hint?: string }) {
 }
 
 export const Loading = () => <div className="p-10 text-center text-sm text-choc-500">Warming up the oven…</div>
+
+export type View = 'list' | 'grid'
+
+/** The list or image view, kept in the URL as ?view=. Other query params are preserved. */
+export function useView(fallback: View): [View, (v: View) => void] {
+  const [params, setParams] = useSearchParams()
+  const view = params.get('view') === 'grid' ? 'grid' : params.get('view') === 'list' ? 'list' : fallback
+  const setView = (v: View) => { const p = new URLSearchParams(params); p.set('view', v); setParams(p, { replace: true }) }
+  return [view, setView]
+}
+
+export function ViewToggle({ value, onChange }: { value: View; onChange: (v: View) => void }) {
+  return (
+    <div className="inline-flex overflow-hidden rounded-full border border-sand" role="group" aria-label="View">
+      {([['list', List, 'List view'], ['grid', LayoutGrid, 'Image view']] as const).map(([v, Icon, label]) => (
+        <button key={v} onClick={() => onChange(v)} aria-pressed={value === v} aria-label={label} title={label}
+          className={clsx('px-3 py-2 transition motion-reduce:transition-none', value === v ? 'bg-choc text-cream' : 'bg-white text-choc-500 hover:bg-peach/40')}><Icon size={16} /></button>
+      ))}
+    </div>
+  )
+}
+
+/** Picture picker: shows a preview, uploads a downscaled image, and lets the user remove it. */
+export function ImageUpload({ preview, hasImage, hint, onPick, onRemove }: {
+  preview: ReactNode; hasImage: boolean; hint: string; onPick: (file: File) => Promise<void>; onRemove: () => void
+}) {
+  const [err, setErr] = useState('')
+  return (
+    <div>
+      <span className="eyebrow mb-2 block">Image (optional)</span>
+      <div className="flex items-center gap-4">
+        {preview}
+        <div className="min-w-0 space-y-2">
+          <div className="flex flex-wrap gap-2">
+            <label className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-sand bg-transparent px-4 py-2 text-sm font-medium text-choc transition hover:bg-peach/50 focus-within:ring-2 focus-within:ring-choc">
+              <Upload size={16} /> {hasImage ? 'Replace image' : 'Upload image'}
+              <input type="file" accept="image/*" className="sr-only" onChange={async (e) => {
+                const file = e.target.files?.[0]
+                e.target.value = ''
+                if (!file) return
+                setErr('')
+                try { await onPick(file) } catch (er) { setErr(er instanceof Error ? er.message : 'Upload failed.') }
+              }} />
+            </label>
+            {hasImage && <Button variant="ghost" onClick={onRemove}>Remove</Button>}
+          </div>
+          <p className="text-xs text-choc-500">{hint}</p>
+          {err && <p role="alert" className="text-xs text-velvet">{err}</p>}
+        </div>
+      </div>
+    </div>
+  )
+}

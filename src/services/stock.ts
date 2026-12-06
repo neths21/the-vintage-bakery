@@ -34,11 +34,24 @@ export function signedQty(type: StockMovement['type'], qty: number): number {
   return qty // adjustment keeps caller's sign
 }
 
-/** Consume qty from batches FEFO (first-expiry-first-out). Returns updated batches. */
-export function consumeFefo(batches: Batch[], ingredientId: string, qty: number): Batch[] {
+/** Stock that can still be used: lots past their expiry date are excluded. */
+export const usableQty = (batches: Batch[], ingredientId: string, now = new Date()) =>
+  batches
+    .filter((b) => b.ingredientId === ingredientId && b.qty > 0 && expiryState(lotDaysLeft(b, now)) !== 'expired')
+    .reduce((s, b) => s + b.qty, 0)
+
+/** Ingredients with on-hand replaced by usable (unexpired) stock, for production planning. */
+export const withUsableStock = (ingredients: Ingredient[], batches: Batch[], now = new Date()): Ingredient[] =>
+  ingredients.map((i) => ({ ...i, onHand: usableQty(batches, i.id, now) }))
+
+/**
+ * Consume qty from batches FEFO (first-expiry-first-out). Returns updated batches.
+ * With skipExpired (used for production) lots past their expiry date are left untouched.
+ */
+export function consumeFefo(batches: Batch[], ingredientId: string, qty: number, opts: { skipExpired?: boolean; now?: Date } = {}): Batch[] {
   let remaining = qty
   const mine = batches
-    .filter((b) => b.ingredientId === ingredientId && b.qty > 0)
+    .filter((b) => b.ingredientId === ingredientId && b.qty > 0 && !(opts.skipExpired && expiryState(lotDaysLeft(b, opts.now)) === 'expired'))
     .sort((a, b) => a.expiresAt.localeCompare(b.expiresAt))
   const taken = new Map<string, number>()
   for (const b of mine) {
@@ -67,4 +80,10 @@ export function deriveAlerts(ingredients: Ingredient[], batches: Batch[], readId
   function mk(kind: Alert['kind'], i: Ingredient, message: string): Alert {
     return { id: `${kind}:${i.id}`, kind, ingredientId: i.id, message, read: false }
   }
+}
+
+/** Next item code for a prefix, one above the highest in use: ING-001, ING-002, and so on. */
+export const nextCode = (prefix: string, existing: string[]) => {
+  const used = existing.filter((c) => c.startsWith(`${prefix}-`)).map((c) => Number(c.slice(prefix.length + 1)) || 0)
+  return `${prefix}-${String(Math.max(0, ...used) + 1).padStart(3, '0')}`
 }

@@ -6,13 +6,11 @@ import { useAuth } from '../../app/AuthContext'
 import { Badge, Button, Card, EmptyState, Field, InfoRow, Input, Kpi, KpiRow, Loading, PageHeader, Select, SubPage, Table } from '../../components/ui'
 import { day, inr, num } from '../../lib/format'
 import { api } from '../../services'
+import { RUN_STATUS } from '../../lib/status'
 import { scaleByBatches, shortages } from '../../services/recipes'
-import type { RunStatus } from '../../types'
-import { useFinished, useIngredients, useProductionRuns, useRecipes, useWrite } from '../hooks'
+import { withUsableStock } from '../../services/stock'
+import { useBatches, useFinished, useIngredients, useProductionRuns, useRecipes, useWrite } from '../hooks'
 
-const STATUS: Record<RunStatus, { label: string; tone: 'warn' | 'ok' | 'neutral' }> = {
-  planned: { label: 'Planned', tone: 'warn' }, completed: { label: 'Completed', tone: 'ok' }, cancelled: { label: 'Cancelled', tone: 'neutral' },
-}
 
 export default function Production() {
   const runs = useProductionRuns()
@@ -37,7 +35,7 @@ export default function Production() {
                 <td className="px-4 py-3 tabular-nums">{r.batches}</td>
                 <td className="px-4 py-3 tabular-nums">{num(r.units)}</td>
                 <td className="px-4 py-3">{day(r.completedAt ?? r.plannedFor)}</td>
-                <td className="px-4 py-3"><Badge tone={STATUS[r.status].tone}>{STATUS[r.status].label}</Badge></td>
+                <td className="px-4 py-3"><Badge tone={RUN_STATUS[r.status].tone}>{RUN_STATUS[r.status].label}</Badge></td>
               </tr>
             ))}
           </Table>
@@ -53,17 +51,19 @@ export function RunDetail() {
   const products = useFinished()
   const recipes = useRecipes()
   const ings = useIngredients()
+  const batchesQ = useBatches()
   const { can, user } = useAuth()
   const [err, setErr] = useState('')
   const complete = useWrite((i: string) => api.completeProductionRun(i, user!.name))
   const cancel = useWrite(api.cancelProductionRun)
-  if (!runs.data || !products.data || !recipes.data || !ings.data) return <Loading />
+  if (!runs.data || !products.data || !recipes.data || !ings.data || !batchesQ.data) return <Loading />
+  const usable = withUsableStock(ings.data, batchesQ.data)
   const run = runs.data.find((r) => r.id === id)
   if (!run) return <SubPage title="Run not found" backTo="/production" backLabel="Production runs"><EmptyState title="This run does not exist" /></SubPage>
   const product = products.data.find((p) => p.id === run.productId)
   const recipe = recipes.data.find((r) => r.productId === run.productId)
   const need = recipe ? scaleByBatches(recipe.lines, run.batches) : []
-  const short = shortages(need, ings.data)
+  const short = shortages(need, usable)
   const planned = run.status === 'planned'
   const showCost = can('cost:view')
   const fail = { onError: (e: Error) => setErr(e.message) }
@@ -76,11 +76,11 @@ export function RunDetail() {
   ) : undefined
 
   return (
-    <SubPage bare title={run.number} subtitle={product?.name} backTo="/production" backLabel="Back to Production runs" actions={actions}>
+    <SubPage bare title={run.number} subtitle={product?.name} backTo="/production" backLabel="Production runs" actions={actions} deletePath={can('production:write') ? `/production/${run.id}/delete` : undefined}>
       <KpiRow>
         <Kpi label="Batches" value={`${run.batches}`} />
         <Kpi label="Cups" value={num(run.units)} />
-        <Kpi label="Status" value={STATUS[run.status].label} tone={run.status === 'completed' ? 'fern' : planned ? 'amber' : 'choc'} />
+        <Kpi label="Status" value={RUN_STATUS[run.status].label} tone={run.status === 'completed' ? 'fern' : planned ? 'amber' : 'choc'} />
         {showCost && run.totalCost !== undefined && <Kpi label="Ingredient cost" value={inr(run.totalCost)} sub={`${inr(run.totalCost / run.units)} per cup`} />}
       </KpiRow>
       {err && <p role="alert" className="mb-4 text-sm text-velvet">{err}</p>}
@@ -88,9 +88,9 @@ export function RunDetail() {
       <div className="grid gap-4 xl:grid-cols-[2fr_1fr]">
         <Card title="Ingredients needed" actions={<span className="text-xs text-choc-500">Taken earliest expiry first</span>}>
           {!recipe ? <EmptyState title="No recipe for this product" /> : (
-            <Table compact head={['Ingredient', 'Needed', 'On hand']}>
+            <Table compact head={['Ingredient', 'Needed', 'Usable stock']}>
               {need.map((l) => {
-                const i = ings.data.find((x) => x.id === l.ingredientId)
+                const i = usable.find((x) => x.id === l.ingredientId)
                 return (
                   <tr key={l.ingredientId}>
                     <td className="px-3 py-2.5">{i ? <Link to={`/inventory/${i.id}`} className="font-medium hover:underline">{i.name}</Link> : 'Unknown'}</td>
@@ -117,16 +117,17 @@ export function RunForm() {
   const products = useFinished()
   const recipes = useRecipes()
   const ings = useIngredients()
+  const batchesQ = useBatches()
   const nav = useNavigate()
   const [f, setF] = useState(() => ({ productId: '', batches: '1', plannedFor: format(new Date(), 'yyyy-MM-dd') }))
   const [errs, setErrs] = useState<{ productId?: string; batches?: string; plannedFor?: string }>({})
   const [serverErr, setServerErr] = useState('')
   const save = useWrite(api.createProductionRun, (r) => nav(`/production/${r.id}`))
-  if (!products.data || !recipes.data || !ings.data) return <Loading />
+  if (!products.data || !recipes.data || !ings.data || !batchesQ.data) return <Loading />
   const withRecipe = products.data.filter((p) => recipes.data.some((r) => r.productId === p.id))
   const recipe = recipes.data.find((r) => r.productId === f.productId)
   const batches = Number(f.batches)
-  const short = recipe && batches >= 1 ? shortages(scaleByBatches(recipe.lines, batches), ings.data) : []
+  const short = recipe && batches >= 1 ? shortages(scaleByBatches(recipe.lines, batches), withUsableStock(ings.data, batchesQ.data)) : []
 
   const submit = () => {
     setServerErr('')

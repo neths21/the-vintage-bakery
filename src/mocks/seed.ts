@@ -1,9 +1,10 @@
 import { addDays, formatISO, subDays } from 'date-fns'
 import type {
+  User,
   Customer, SalesOrder,
   ProductionRun,
   Recipe,
-  Batch, Category, FinishedProduct, Ingredient, PurchaseOrder, StockMovement, Supplier,
+  Batch, Category, Equipment, FinishedProduct, Ingredient, MaintenanceLog, PurchaseOrder, StockMovement, Supplier,
 } from '../types'
 
 const today = new Date()
@@ -12,11 +13,18 @@ const ago = (n: number) => iso(subDays(today, n))
 const ahead = (n: number) => iso(addDays(today, n))
 
 export const categories: Category[] = [
-  { id: 'c1', name: 'Flour & Dry Goods', description: 'Maida, sugar, leaveners' },
-  { id: 'c2', name: 'Dairy & Fats', description: 'Butter, cream cheese, cream' },
-  { id: 'c3', name: 'Chocolate & Cocoa', description: 'Couverture, cocoa, chips' },
-  { id: 'c4', name: 'Flavours & Fillings', description: 'Coffee, cherries, colours' },
-  { id: 'c5', name: 'Packaging', description: 'Cans, cups, lids, labels' },
+  { id: 'c1', name: 'Flour & Dry Goods', description: 'Maida, sugar, leaveners', code: 'DRY', scope: 'ingredient' },
+  { id: 'c2', name: 'Dairy & Fats', description: 'Butter, cream cheese, cream', code: 'DAI', scope: 'ingredient' },
+  { id: 'c3', name: 'Chocolate & Cocoa', description: 'Couverture, cocoa, chips', code: 'CHO', scope: 'ingredient' },
+  { id: 'c4', name: 'Flavours & Fillings', description: 'Coffee, cherries, colours', code: 'FLV', scope: 'ingredient' },
+  { id: 'c5', name: 'Packaging', description: 'Cans, cups, lids, labels', code: 'PKG', scope: 'ingredient' },
+  { id: 'c6', name: 'Cake cups', description: 'Cake desserts in cups', code: 'CKC', scope: 'product' },
+  { id: 'c7', name: 'Tiramisu cups', description: 'Tiramisu and layered desserts', code: 'TIR', scope: 'product' },
+  { id: 'c8', name: 'Cookies', description: 'Baked cookies', code: 'COK', scope: 'product' },
+  { id: 'c9', name: 'Ovens', description: 'Deck and convection ovens', code: 'OVN', scope: 'equipment' },
+  { id: 'c10', name: 'Mixers', description: 'Planetary and spiral mixers', code: 'MIX', scope: 'equipment' },
+  { id: 'c11', name: 'Chillers', description: 'Blast chillers and cold rooms', code: 'CHL', scope: 'equipment' },
+  { id: 'c12', name: 'Sealers', description: 'Cup and can sealing machines', code: 'SEA', scope: 'equipment' },
 ]
 
 export const suppliers: Supplier[] = [
@@ -33,13 +41,13 @@ const ing = (
 ): Ingredient => ({ id, sku, name, categoryId, supplierId, unit, onHand, reorderLevel, reorderQty, costPerUnit, storage, shelfLifeDays })
 
 export const ingredients: Ingredient[] = [
-  ing('i1', 'FLR-001', 'Maida (refined flour)', 'c1', 's1', 'kg', 180, 100, 250, 38, 'ambient', 180),
-  ing('i2', 'SUG-001', 'Caster sugar', 'c1', 's1', 'kg', 90, 60, 150, 52, 'ambient', 365),
-  ing('i3', 'BUT-001', 'Unsalted butter', 'c2', 's2', 'kg', 24, 40, 80, 520, 'chilled', 45),
-  ing('i4', 'CRC-001', 'Cream cheese', 'c2', 's2', 'kg', 35, 25, 60, 480, 'chilled', 30),
-  ing('i5', 'CRM-001', 'Whipping cream', 'c2', 's2', 'l', 18, 30, 60, 310, 'chilled', 21),
-  ing('i6', 'COC-001', 'Cocoa powder', 'c3', 's3', 'kg', 42, 20, 50, 640, 'ambient', 365),
-  ing('i7', 'COC-002', 'Dark couverture 54%', 'c3', 's3', 'kg', 0, 15, 40, 780, 'ambient', 270),
+  ing('i1', 'DRY-001', 'Maida (refined flour)', 'c1', 's1', 'kg', 180, 100, 250, 38, 'ambient', 180),
+  ing('i2', 'DRY-002', 'Caster sugar', 'c1', 's1', 'kg', 90, 60, 150, 52, 'ambient', 365),
+  ing('i3', 'DAI-001', 'Unsalted butter', 'c2', 's2', 'kg', 24, 40, 80, 520, 'chilled', 45),
+  ing('i4', 'DAI-002', 'Cream cheese', 'c2', 's2', 'kg', 35, 25, 60, 480, 'chilled', 30),
+  ing('i5', 'DAI-003', 'Whipping cream', 'c2', 's2', 'l', 18, 30, 60, 310, 'chilled', 21),
+  ing('i6', 'CHO-001', 'Cocoa powder', 'c3', 's3', 'kg', 42, 20, 50, 640, 'ambient', 365),
+  ing('i7', 'CHO-002', 'Dark couverture 54%', 'c3', 's3', 'kg', 0, 15, 40, 780, 'ambient', 270),
   ing('i8', 'FLV-001', 'Red velvet colour', 'c4', 's3', 'l', 6, 3, 10, 950, 'ambient', 365),
   ing('i9', 'FLV-002', 'Cherry compote', 'c4', 's3', 'kg', 14, 12, 30, 410, 'chilled', 14),
   ing('i10', 'FLV-003', 'Espresso coffee syrup', 'c4', 's3', 'l', 22, 8, 20, 360, 'ambient', 120),
@@ -82,11 +90,11 @@ export const purchaseOrders: PurchaseOrder[] = [
 ]
 
 export const finishedProducts: FinishedProduct[] = [
-  { id: 'f1', sku: 'VB-RV-01', name: 'Red Velvet Cream Cheese Cake', tagline: 'Layers of red velvet & silky cream cheese frosting', unitsInStock: 320, bestBefore: ahead(40), wholesalePrice: 95 },
-  { id: 'f2', sku: 'VB-BF-01', name: 'Black Forest', tagline: 'Chocolate sponge · coffee syrup · cherry compote', unitsInStock: 410, bestBefore: ahead(38), wholesalePrice: 92 },
-  { id: 'f3', sku: 'VB-TM-01', name: 'Tiramisu', tagline: 'Coffee-soaked layers, mascarpone cream', unitsInStock: 85, bestBefore: ahead(30), wholesalePrice: 105 },
-  { id: 'f4', sku: 'VB-CK-01', name: 'The OG Vintage Cookie', tagline: 'Gooey centre, dark chocolate pools', unitsInStock: 640, bestBefore: ahead(12), wholesalePrice: 48 },
-  { id: 'f5', sku: 'VB-DK-01', name: 'Dubai Kunafa Tiramisu', tagline: 'A little indulgence in every layer', unitsInStock: 120, bestBefore: ahead(28), wholesalePrice: 125, imageUrl: '/images/dubai-kunafa-tiramisu.jpg' },
+  { id: 'f1', sku: 'CKC-001', categoryId: 'c6', name: 'Red Velvet Cream Cheese Cake', tagline: 'Layers of red velvet & silky cream cheese frosting', unitsInStock: 320, bestBefore: ahead(40), wholesalePrice: 95 },
+  { id: 'f2', sku: 'CKC-002', categoryId: 'c6', name: 'Black Forest', tagline: 'Chocolate sponge · coffee syrup · cherry compote', unitsInStock: 410, bestBefore: ahead(38), wholesalePrice: 92 },
+  { id: 'f3', sku: 'TIR-001', categoryId: 'c7', name: 'Tiramisu', tagline: 'Coffee-soaked layers, mascarpone cream', unitsInStock: 85, bestBefore: ahead(30), wholesalePrice: 105 },
+  { id: 'f4', sku: 'COK-001', categoryId: 'c8', name: 'The OG Vintage Cookie', tagline: 'Gooey centre, dark chocolate pools', unitsInStock: 640, bestBefore: ahead(12), wholesalePrice: 48 },
+  { id: 'f5', sku: 'TIR-002', categoryId: 'c7', name: 'Dubai Kunafa Tiramisu', tagline: 'A little indulgence in every layer', unitsInStock: 120, bestBefore: ahead(28), wholesalePrice: 125, imageUrl: '/images/dubai-kunafa-tiramisu.jpg' },
 ]
 
 const lines = (...l: [string, number][]) => l.map(([ingredientId, qty]) => ({ ingredientId, qty }))
@@ -121,4 +129,32 @@ export const salesOrders: SalesOrder[] = [
     items: [{ productId: 'f3', qty: 40, unitPrice: 105 }, { productId: 'f5', qty: 50, unitPrice: 125 }] },
   { id: 'so3', number: 'SO-3003', customerId: 'cu3', status: 'draft', createdAt: ago(0), deliverBy: ahead(5),
     items: [{ productId: 'f2', qty: 80, unitPrice: 92 }] },
+]
+
+export const users: User[] = [
+  { id: 'u1', name: 'Asha (Owner)', role: 'owner', active: true },
+  { id: 'u2', name: 'Ravi (Store)', role: 'store', active: true },
+  { id: 'u3', name: 'Meena (Kitchen)', role: 'kitchen', active: true },
+  { id: 'u4', name: 'Karthik (Sales)', role: 'sales', active: true },
+  { id: 'u5', name: 'Guest', role: 'viewer', active: true },
+]
+
+export const equipment: Equipment[] = [
+  { id: 'e1', code: 'MCH-001', name: 'Deck oven, 3 deck', categoryId: 'c9', location: 'Main kitchen', status: 'running', supplierId: 's4', purchasedAt: ago(700), purchaseCost: 285000, serviceEveryDays: 90, lastServiceAt: ago(40) },
+  { id: 'e2', code: 'MCH-002', name: 'Convection oven', categoryId: 'c9', location: 'Cookie station', status: 'running', supplierId: 's4', purchasedAt: ago(420), purchaseCost: 145000, serviceEveryDays: 60, lastServiceAt: ago(55) },
+  { id: 'e3', code: 'MCH-003', name: 'Planetary mixer, 40 litre', categoryId: 'c10', location: 'Main kitchen', status: 'running', supplierId: 's4', purchasedAt: ago(520), purchaseCost: 96000, serviceEveryDays: 120, lastServiceAt: ago(30) },
+  { id: 'e4', code: 'MCH-004', name: 'Blast chiller', categoryId: 'c11', location: 'Cold room', status: 'maintenance', supplierId: 's4', purchasedAt: ago(300), purchaseCost: 210000, serviceEveryDays: 90, lastServiceAt: ago(95) },
+  { id: 'e5', code: 'MCH-005', name: 'Cup sealing machine', categoryId: 'c12', location: 'Packing', status: 'running', supplierId: 's4', purchasedAt: ago(250), purchaseCost: 78000, serviceEveryDays: 45, lastServiceAt: ago(20) },
+  { id: 'e6', code: 'MCH-006', name: 'Spiral dough mixer', categoryId: 'c10', location: 'Cookie station', status: 'out_of_service', supplierId: 's4', purchasedAt: ago(900), purchaseCost: 120000, serviceEveryDays: 120, lastServiceAt: ago(210) },
+]
+
+export const maintenanceLogs: MaintenanceLog[] = [
+  { id: 'm1', equipmentId: 'e1', kind: 'service', at: ago(40), cost: 6500, note: 'Burner clean and thermostat check', by: 'Ravi (Store)' },
+  { id: 'm2', equipmentId: 'e1', kind: 'service', at: ago(130), cost: 6000, note: 'Routine service', by: 'Ravi (Store)' },
+  { id: 'm3', equipmentId: 'e2', kind: 'repair', at: ago(80), cost: 3200, note: 'Replaced door gasket', by: 'Ravi (Store)' },
+  { id: 'm4', equipmentId: 'e2', kind: 'service', at: ago(55), cost: 4500, note: 'Fan and element check', by: 'Ravi (Store)' },
+  { id: 'm5', equipmentId: 'e3', kind: 'service', at: ago(30), cost: 3800, note: 'Gearbox oil change', by: 'Ravi (Store)' },
+  { id: 'm6', equipmentId: 'e4', kind: 'service', at: ago(95), cost: 8200, note: 'Compressor service', by: 'Ravi (Store)' },
+  { id: 'm7', equipmentId: 'e4', kind: 'inspection', at: ago(3), cost: 0, note: 'Temperature not holding, technician called', by: 'Meena (Kitchen)' },
+  { id: 'm8', equipmentId: 'e6', kind: 'repair', at: ago(210), cost: 14500, note: 'Motor burnt out, awaiting replacement', by: 'Ravi (Store)' },
 ]

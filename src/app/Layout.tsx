@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import clsx from 'clsx'
-import { Bell, BookOpen, Boxes, Factory, ChevronDown, ChevronRight, LayoutDashboard, LogOut, Menu, Truck, UserRound, type LucideIcon } from 'lucide-react'
+import { Bell, BarChart3, BookOpen, Boxes, Factory, ShoppingBag, Users, ChevronDown, ChevronRight, LayoutDashboard, LogOut, Menu, Truck, UserRound, Wrench, type LucideIcon } from 'lucide-react'
 import { useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { Breadcrumb } from '../components/ui'
@@ -35,17 +35,29 @@ const MENU: Group[] = [
   { id: 'prod', label: 'Production', icon: Factory, leaves: [
     { to: '/production', label: 'Production runs', perm: 'production:read' },
   ] },
+  { id: 'eq', label: 'Equipment', icon: Wrench, leaves: [
+    { to: '/equipment', label: 'All equipment', perm: 'equipment:read' },
+  ] },
+  { id: 'b2b', label: 'B2B Orders', icon: ShoppingBag, leaves: [
+    { to: '/orders', label: 'Orders', perm: 'order:read' },
+    { to: '/customers', label: 'Customers', perm: 'order:read' },
+  ] },
+  { id: 'rep', label: 'Reports', icon: BarChart3, leaves: [
+    { to: '/reports', label: 'Overview', perm: 'report:view' },
+  ] },
+  { id: 'staff', label: 'Staff', icon: Users, leaves: [
+    { to: '/staff', label: 'Team and access', perm: 'staff:manage' },
+  ] },
   { id: 'proc', label: 'Procurement', icon: Truck, leaves: [
     { to: '/purchase-orders', label: 'Purchase orders', perm: 'po:write' },
     { to: '/suppliers', label: 'Suppliers', perm: 'supplier:write' },
   ] },
 ]
-const soon = ['B2B Orders', 'Customers', 'Reports', 'Staff']
 
 export default function Layout() {
   const { user, logout, can, allUsers, login } = useAuth()
   const [open, setOpen] = useState(false)
-  const [expanded, setExpanded] = useState<Record<string, boolean>>({ inv: true, rec: true, prod: true, proc: true })
+  const [expanded, setExpanded] = useState<Record<string, boolean>>({})
   const navigate = useNavigate()
   const { pathname } = useLocation()
   const crumbs = useBreadcrumbs(pathname)
@@ -69,8 +81,16 @@ export default function Layout() {
             }
             const leaves = g.leaves.filter((l) => !l.perm || can(l.perm))
             if (leaves.length === 0) return null
-            const isOpen = expanded[g.id] ?? false
             const inGroup = leaves.some((l) => pathname.startsWith(l.to))
+            if (leaves.length === 1) {
+              return (
+                <NavLink key={g.id} to={leaves[0].to} onClick={() => setOpen(false)}
+                  className={({ isActive }) => clsx('flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium', isActive ? 'bg-choc text-cream' : 'text-choc hover:bg-peach')}>
+                  <Icon size={18} /> {g.label}
+                </NavLink>
+              )
+            }
+            const isOpen = expanded[g.id] ?? inGroup
             return (
               <div key={g.id}>
                 <button onClick={() => setExpanded({ ...expanded, [g.id]: !isOpen })} aria-expanded={isOpen}
@@ -92,12 +112,10 @@ export default function Layout() {
             )
           })}
         </nav>
-        <div className="eyebrow mb-2 mt-8">Coming soon</div>
-        <ul className="space-y-1 text-sm text-choc-500">{soon.map((s) => <li key={s} className="px-3 py-1">{s}</li>)}</ul>
       </aside>
       {open && <div className="fixed inset-0 z-30 bg-ink/30 lg:hidden" onClick={() => setOpen(false)} />}
 
-      <div className="min-w-0">
+      <div className="flex min-h-screen min-w-0 flex-col">
         <header className="sticky top-0 z-20 flex items-center justify-between gap-3 border-b border-sand bg-cream/90 px-4 py-3 backdrop-blur lg:px-8">
           <button className="lg:hidden" aria-label="Open menu" onClick={() => setOpen(true)}><Menu /></button>
           <div className="min-w-0 flex-1 max-sm:invisible"><Breadcrumb items={crumbs} /></div>
@@ -114,8 +132,8 @@ export default function Layout() {
           </label>
           <button onClick={() => { logout(); navigate('/login') }} aria-label="Sign out" className="rounded-full p-2 hover:bg-peach/60"><LogOut size={18} /></button>
         </header>
-        <main className="p-4 lg:p-8"><Outlet /></main>
-        <footer className="px-8 pb-8 text-center text-xs text-choc-500">Good people. Good bakes. Great things ahead.</footer>
+        <main className="flex-1 p-4 lg:p-8"><Outlet /></main>
+        <footer className="mt-8 border-t border-sand/70 px-8 py-5 text-center text-xs text-choc-500">Good people. Good bakes. Great things ahead.</footer>
       </div>
     </div>
   )

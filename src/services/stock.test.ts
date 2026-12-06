@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { consumeFefo, deriveAlerts, expiredLots, expiringSoonLots, expiryState, signedQty, stockStatus } from './stock'
+import { consumeFefo, nextCode, deriveAlerts, usableQty, withUsableStock, expiredLots, expiringSoonLots, expiryState, signedQty, stockStatus } from './stock'
 import { batches, ingredients } from '../mocks/seed'
 
 describe('stock logic', () => {
@@ -46,5 +46,25 @@ describe('stock logic', () => {
     const a = deriveAlerts(ing, bs, [], now)
     expect(a.map((x) => x.kind)).toEqual(['expired'])
     expect(a[0].message).toContain('expired 3d ago')
+  })
+  it('excludes expired lots from usable stock and from production consumption', () => {
+    const now = new Date('2026-06-10')
+    const bs = [
+      { id: 'old', ingredientId: 'x', lotNo: 'OLD', qty: 4, receivedAt: '', expiresAt: '2026-06-01' },
+      { id: 'new', ingredientId: 'x', lotNo: 'NEW', qty: 6, receivedAt: '', expiresAt: '2026-07-01' },
+    ]
+    expect(usableQty(bs, 'x', now)).toBe(6)
+    expect(withUsableStock([{ ...ingredients[0], id: 'x', onHand: 10 }], bs, now)[0].onHand).toBe(6)
+    const used = consumeFefo(bs, 'x', 5, { skipExpired: true, now })
+    expect(used.find((b) => b.id === 'old')!.qty).toBe(4)
+    expect(used.find((b) => b.id === 'new')!.qty).toBe(1)
+    // Without the option (wastage, adjustments) the expired lot is written off first.
+    expect(consumeFefo(bs, 'x', 5).find((b) => b.id === 'old')!.qty).toBe(0)
+  })
+
+  it('hands out the next item code for a prefix', () => {
+    expect(nextCode('ING', [])).toBe('ING-001')
+    expect(nextCode('ING', ['ING-001', 'ING-009', 'TUB-050'])).toBe('ING-010')
+    expect(nextCode('TUB', ['ING-001', 'TUB-001'])).toBe('TUB-002')
   })
 })

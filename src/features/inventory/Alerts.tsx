@@ -1,11 +1,14 @@
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { Badge, Button, Card, EmptyState, Loading, PageHeader } from '../../components/ui'
+import { useAuth } from '../../app/AuthContext'
 import { api } from '../../services'
 import { useAlerts, useWrite } from '../hooks'
 
 export default function Alerts() {
   const { data, isLoading } = useAlerts()
   const mark = useWrite(api.markAlertRead)
+  const nav = useNavigate()
+  const { can } = useAuth()
   if (isLoading || !data) return <Loading />
   return (
     <>
@@ -14,15 +17,12 @@ export default function Alerts() {
         {data.length === 0 ? <EmptyState title="All clear" /> : (
           <ul className="divide-y divide-sand/70">
             {data.map((a) => (
-              <li key={a.id} className={`flex items-center justify-between gap-3 px-4 py-3 ${a.read ? 'opacity-60' : ''}`}>
-                <div className="flex items-center gap-3">
-                  <Badge tone={a.kind === 'expiring' ? 'warn' : 'bad'}>{a.kind.replace(/_/g, ' ')}</Badge>
-                  <span className="text-sm">{a.message}</span>
+              <li key={a.id} onClick={() => nav(`/inventory/${a.ingredientId}`)} className={`flex cursor-pointer items-center justify-between gap-3 px-4 py-3 hover:bg-peach/30 ${a.read ? 'opacity-60' : ''}`}>
+                <div className="flex min-w-0 items-center gap-3">
+                  <span className="flex w-28 shrink-0 items-center"><Badge tone={a.kind === 'expiring' ? 'warn' : 'bad'}>{a.kind.replace(/_/g, ' ')}</Badge></span>
+                  <Link to={`/inventory/${a.ingredientId}`} className="text-sm hover:underline">{a.message}</Link>
                 </div>
-                <div className="flex gap-2">
-                  <Link to="/inventory" className="text-sm underline">View</Link>
-                  {!a.read && <Button variant="ghost" onClick={() => mark.mutate(a.id)}>Mark read</Button>}
-                </div>
+                {!a.read && can('alert:ack') && <Button variant="ghost" onClick={(e) => { e.stopPropagation(); mark.mutate(a.id) }}>Mark read</Button>}
               </li>
             ))}
           </ul>

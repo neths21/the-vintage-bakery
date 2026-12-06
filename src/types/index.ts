@@ -1,8 +1,10 @@
 export type Role = 'owner' | 'store' | 'kitchen' | 'sales' | 'viewer'
-export interface User { id: string; name: string; role: Role }
+export interface User { id: string; name: string; role: Role; active: boolean }
 
 export type Unit = 'kg' | 'g' | 'l' | 'ml' | 'pcs'
-export interface Category { id: string; name: string; description: string }
+export type CategoryScope = 'ingredient' | 'product' | 'equipment'
+/** code is the short prefix for item codes in this category, e.g. TUB or COK. */
+export interface Category { id: string; name: string; description: string; code: string; scope: CategoryScope }
 export interface Supplier {
   id: string; name: string; contact: string; phone: string; email: string; city: string
 }
@@ -29,7 +31,7 @@ export interface PurchaseOrder {
   items: POItem[]; createdAt: string; expectedAt: string; receivedAt?: string
 }
 export interface FinishedProduct {
-  id: string; sku: string; name: string; tagline: string; unitsInStock: number
+  id: string; sku: string; categoryId: string; name: string; tagline: string; unitsInStock: number
   bestBefore: string; wholesalePrice: number; imageUrl?: string
 }
 export type AlertKind = 'low_stock' | 'expiring' | 'expired' | 'out_of_stock'
@@ -56,4 +58,16 @@ export interface OrderItem { productId: string; qty: number; unitPrice: number }
 export interface SalesOrder {
   id: string; number: string; customerId: string; status: OrderStatus
   items: OrderItem[]; createdAt: string; deliverBy: string; deliveredAt?: string
+}
+
+export type EquipmentStatus = 'running' | 'maintenance' | 'out_of_service'
+/** A machine on the bakery floor. code is assigned on create, like MCH-001. */
+export interface Equipment {
+  id: string; code: string; name: string; categoryId: string; location: string; status: EquipmentStatus
+  supplierId: string; purchasedAt: string; purchaseCost: number
+  serviceEveryDays: number; lastServiceAt: string; imageUrl?: string
+}
+export type MaintenanceKind = 'service' | 'repair' | 'inspection'
+export interface MaintenanceLog {
+  id: string; equipmentId: string; kind: MaintenanceKind; at: string; cost: number; note: string; by: string
 }

@@ -188,7 +188,7 @@ export default function Dashboard() {
         </Section>
       </div>
 
-      <div className="grid items-stretch gap-4 xl:grid-cols-2">
+      <div className="grid items-stretch gap-4 2xl:grid-cols-2">
         <Section flush title="Reorder list" actions={<Link to="/alerts" className="text-sm underline">View all reorder alerts</Link>}>
           {reorderRows.length === 0 ? <EmptyState title="Everything is stocked" hint="No item is below its reorder level." /> : (
             <Table compact head={['Ingredient', 'Available', 'Reorder at', 'Needed', 'Status']}>

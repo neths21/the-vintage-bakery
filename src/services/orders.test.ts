@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { customers, finishedProducts, salesOrders } from '../mocks/seed'
-import { orderTotal, orderUnits, productShortfalls } from './orders'
+import { orderTotal, orderUnits, productDemand, productShortfalls } from './orders'
 
 const items = [{ productId: 'f1', qty: 10, unitPrice: 95 }, { productId: 'f3', qty: 5, unitPrice: 100 }]
 
@@ -20,5 +20,10 @@ describe('order logic', () => {
       expect(customers.some((c) => c.id === o.customerId)).toBe(true)
       for (const i of o.items) expect(finishedProducts.some((p) => p.id === i.productId)).toBe(true)
     }
+  })
+  it('counts open demand per product, confirmed apart from draft', () => {
+    expect(productDemand(salesOrders, 'f3')).toEqual({ confirmed: 40, draft: 0 })
+    expect(productDemand(salesOrders, 'f2')).toEqual({ confirmed: 0, draft: 80 })
+    expect(productDemand(salesOrders, 'f1')).toEqual({ confirmed: 0, draft: 0 }) // delivered orders are not demand
   })
 })
