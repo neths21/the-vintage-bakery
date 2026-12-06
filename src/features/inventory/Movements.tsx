@@ -1,21 +1,19 @@
-import { useState } from 'react'
 import { Plus } from 'lucide-react'
+import { Link } from 'react-router-dom'
 import { useAuth } from '../../app/AuthContext'
 import { Badge, Button, Card, EmptyState, Loading, PageHeader, Table } from '../../components/ui'
 import { day, num } from '../../lib/format'
 import { useIngredients, useMovements } from '../hooks'
-import { MovementForm } from './Ingredients'
 
 export default function Movements() {
   const { data, isLoading } = useMovements()
   const ings = useIngredients().data ?? []
   const { can } = useAuth()
-  const [open, setOpen] = useState(false)
   if (isLoading || !data) return <Loading />
   return (
     <>
       <PageHeader eyebrow="Ledger" title="Stock movements">
-        {can('movement:write') && <Button onClick={() => setOpen(true)}><Plus size={16} /> Log movement</Button>}
+        {can('movement:write') && <Link to="/movements/new"><Button><Plus size={16} /> Log movement</Button></Link>}
       </PageHeader>
       <Card>
         {data.length === 0 ? <EmptyState title="No movements yet" /> : (
@@ -36,7 +34,6 @@ export default function Movements() {
           </Table>
         )}
       </Card>
-      {open && <MovementForm onClose={() => setOpen(false)} />}
     </>
   )
 }

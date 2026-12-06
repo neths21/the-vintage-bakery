@@ -64,7 +64,7 @@ export default function Layout() {
           <label className="flex items-center gap-2 text-sm">
             <span className="sr-only">Switch role</span>
             <select value={user!.id} onChange={(e) => login(e.target.value)} className="rounded-full border border-sand bg-white px-3 py-1.5 text-sm">
-              {allUsers.map((u) => <option key={u.id} value={u.id}>{u.name} — {ROLE_LABELS[u.role]}</option>)}
+              {allUsers.map((u) => <option key={u.id} value={u.id}>{u.name} · {ROLE_LABELS[u.role]}</option>)}
             </select>
           </label>
           <button onClick={() => { logout(); navigate('/login') }} aria-label="Sign out" className="rounded-full p-2 hover:bg-peach/60"><LogOut size={18} /></button>

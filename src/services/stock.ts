@@ -1,4 +1,4 @@
-// Pure stock logic — shared by the mock adapter and unit-tested.
+// Pure stock logic: shared by the mock adapter and unit-tested.
 import type { Alert, Batch, Ingredient, POItem, StockMovement } from '../types'
 import { daysUntil } from '../lib/format'
 

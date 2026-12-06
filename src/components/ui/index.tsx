@@ -1,6 +1,7 @@
 import clsx from 'clsx'
-import { X } from 'lucide-react'
-import { useEffect, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes } from 'react'
+import { ArrowLeft } from 'lucide-react'
+import { Link } from 'react-router-dom'
+import { type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes } from 'react'
 
 export function Card({ className, children }: { className?: string; children: ReactNode }) {
   return <div className={clsx('rounded-2xl border border-sand bg-cream-100 shadow-[0_1px_0_rgba(74,42,21,.04)]', className)}>{children}</div>
@@ -10,7 +11,7 @@ export function PageHeader({ eyebrow, title, children }: { eyebrow?: string; tit
   return (
     <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
       <div>
-        {eyebrow && <div className="eyebrow mb-1">— {eyebrow} —</div>}
+        {eyebrow && <div className="eyebrow mb-1">{eyebrow}</div>}
         <h1 className="font-display text-3xl font-bold text-choc">{title}</h1>
       </div>
       <div className="flex gap-2">{children}</div>
@@ -54,24 +55,14 @@ const inputCls = 'w-full rounded-xl border border-sand bg-white px-3 py-2 text-s
 export const Input = (p: InputHTMLAttributes<HTMLInputElement>) => <input {...p} className={clsx(inputCls, p.className)} />
 export const Select = (p: SelectHTMLAttributes<HTMLSelectElement>) => <select {...p} className={clsx(inputCls, p.className)} />
 
-export function Modal({ open, title, onClose, children }: { open: boolean; title: string; onClose: () => void; children: ReactNode }) {
-  useEffect(() => {
-    if (!open) return
-    const h = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
-    window.addEventListener('keydown', h)
-    return () => window.removeEventListener('keydown', h)
-  }, [open, onClose])
-  if (!open) return null
+export function SubPage({ title, eyebrow, backTo, backLabel, children }: { title: string; eyebrow?: string; backTo: string; backLabel: string; children: ReactNode }) {
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-ink/40 p-4" onClick={onClose}>
-      <div role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()}
-        className="max-h-[90vh] w-full max-w-lg overflow-auto rounded-2xl bg-cream-100 p-6 shadow-xl">
-        <div className="mb-4 flex items-center justify-between">
-          <h2 className="font-display text-xl font-bold">{title}</h2>
-          <button onClick={onClose} aria-label="Close" className="rounded-full p-1 hover:bg-peach/60"><X size={18} /></button>
-        </div>
-        {children}
-      </div>
+    <div className="mx-auto max-w-3xl">
+      <Link to={backTo} className="mb-4 inline-flex items-center gap-1 text-sm text-choc-500 hover:text-choc">
+        <ArrowLeft size={16} /> {backLabel}
+      </Link>
+      <PageHeader eyebrow={eyebrow} title={title} />
+      <Card className="p-6">{children}</Card>
     </div>
   )
 }

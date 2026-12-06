@@ -10,7 +10,7 @@ export const usePOs = () => useQuery({ queryKey: ['pos'], queryFn: api.listPurch
 export const useFinished = () => useQuery({ queryKey: ['finished'], queryFn: api.listFinishedProducts })
 export const useAlerts = () => useQuery({ queryKey: ['alerts'], queryFn: api.listAlerts })
 
-/** Any write can touch stock, batches, alerts — invalidate the whole inventory graph. */
+/** Any write can touch stock, batches, alerts: invalidate the whole inventory graph. */
 export function useWrite<A, R>(fn: (a: A) => Promise<R>, onDone?: (r: R) => void) {
   const qc = useQueryClient()
   return useMutation({

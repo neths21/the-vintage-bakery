@@ -1,6 +1,6 @@
 import { eachDayOfInterval, format, subDays } from 'date-fns'
 import { AlertTriangle, ClipboardList, Hourglass, Wallet } from 'lucide-react'
-import { useMemo, useState, type ReactNode } from 'react'
+import { useMemo, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { Bar, BarChart, CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { useAuth } from '../../app/AuthContext'
@@ -8,7 +8,6 @@ import { Badge, Button, Card, Loading, PageHeader } from '../../components/ui'
 import { daysUntil, inr, num } from '../../lib/format'
 import { stockStatus, stockValue } from '../../services/stock'
 import { useBatches, useCategories, useIngredients, useMovements, usePOs } from '../hooks'
-import { MovementForm } from '../inventory/Ingredients'
 
 const C = { in: '#1f7a4a', out: '#b3262b', bar: '#6b3e22' }
 
@@ -25,7 +24,6 @@ function Kpi({ icon, label, value, hint, tone }: { icon: ReactNode; label: strin
 export default function Dashboard() {
   const ings = useIngredients(), batches = useBatches(), moves = useMovements(), pos = usePOs(), cats = useCategories()
   const { can } = useAuth()
-  const [log, setLog] = useState(false)
   const showCost = can('cost:view')
 
   const trend = useMemo(() => {
@@ -50,7 +48,7 @@ export default function Dashboard() {
   return (
     <>
       <PageHeader eyebrow="Today at the bakery" title="Dashboard">
-        {can('movement:write') && <Button onClick={() => setLog(true)}>Log wastage / usage</Button>}
+        {can('movement:write') && <Link to="/movements/new"><Button>Log wastage / usage</Button></Link>}
         {can('po:write') && <Link to="/purchase-orders"><Button variant="ghost">New PO</Button></Link>}
       </PageHeader>
 
@@ -114,7 +112,6 @@ export default function Dashboard() {
           )}
         </Card>
       </div>
-      {log && <MovementForm onClose={() => setLog(false)} />}
     </>
   )
 }
