@@ -6,6 +6,7 @@ import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { Breadcrumb } from '../components/ui'
 import { ROLE_LABELS, type Permission } from '../lib/permissions'
 import { api } from '../services'
+import { serviceDue } from '../services/equipment'
 import { useAuth } from './AuthContext'
 import { useBreadcrumbs } from './breadcrumbs'
 
@@ -62,7 +63,8 @@ export default function Layout() {
   const { pathname } = useLocation()
   const crumbs = useBreadcrumbs(pathname)
   const alerts = useQuery({ queryKey: ['alerts'], queryFn: api.listAlerts })
-  const unread = alerts.data?.filter((a) => !a.read).length ?? 0
+  const machines = useQuery({ queryKey: ['equipment'], queryFn: api.listEquipment, enabled: can('equipment:read') })
+  const unread = (alerts.data?.filter((a) => !a.read).length ?? 0) + (machines.data ? serviceDue(machines.data).length : 0)
 
   return (
     <div className="min-h-screen lg:grid lg:grid-cols-[16rem_1fr]">

@@ -35,6 +35,12 @@ Run typecheck, tests and lint after every change. Report failures honestly; don'
 3. **No double dashes.** Never write an em dash, en dash or `--` in UI text, comments, docs, commit messages or seed data. Use a colon, comma, period or middle dot instead. The only allowed `--` is CSS custom property names (`--color-*`) and CLI flags.
 4. **Use one font system everywhere** (see UI & brand). No ad hoc `font-family` in components.
 
+## Records & codes
+- Codes are assigned by the service layer, never typed: ingredients ING-###, machines MCH-###, finished goods take their category prefix (TUB, JAR, COK).
+- Categories have a type (ingredient, product, equipment). Pickers only offer categories of the matching type.
+- Deleting goes through `deleteInfo` in `src/services/deletion.ts` and the routed confirm page (`DeleteRecord`). Ledger and history records (stock movements, received POs, completed runs, delivered orders) are never deletable.
+- Extra permissions: `price:view` (wholesale prices and order values), `maintenance:log`, `alert:ack`.
+
 ## UI & brand
 - Use tokens from `src/index.css` (`bg-cream`, `text-choc`, `text-velvet`, `font-display`, …). No hard-coded hex in components except chart series.
 - Reuse primitives in `src/components/ui`; extend them instead of one-off styling.

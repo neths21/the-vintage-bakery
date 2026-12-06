@@ -8,7 +8,8 @@ import type { Role } from '../../types'
 import { Badge, Button, Card, EmptyState, Loading, PageHeader, Table } from '../../components/ui'
 import { day, inr, inrCompact, num } from '../../lib/format'
 import { expiredLots, expiringSoonLots, expiryState, lotDaysLeft, stockStatus, stockValue } from '../../services/stock'
-import { useBatches, useCategories, useIngredients, useMovements, usePOs } from '../hooks'
+import { ServiceDueTable } from '../equipment/ServiceDue'
+import { useBatches, useCategories, useEquipment, useIngredients, useMovements, usePOs } from '../hooks'
 import { buildActivity, RANGES, type Bucket, type Range } from './activity'
 
 const HEADINGS: Record<Role, { title: string; tagline: string }> = {
@@ -92,7 +93,7 @@ function CategoryTick({ x = 0, y = 0, payload }: { x?: number; y?: number; paylo
 }
 
 export default function Dashboard() {
-  const ings = useIngredients(), batches = useBatches(), moves = useMovements(), pos = usePOs(), cats = useCategories()
+  const ings = useIngredients(), batches = useBatches(), moves = useMovements(), pos = usePOs(), cats = useCategories(), machines = useEquipment()
   const { can, user } = useAuth()
   const nav = useNavigate()
   const [range, setRange] = useState<Range>(30)
@@ -228,6 +229,12 @@ export default function Dashboard() {
           )}
         </Section>
       </div>
+
+      {can('equipment:read') && machines.data && (
+        <Section flush title="Equipment service" actions={<Link to="/equipment" className="text-sm underline">All equipment</Link>}>
+          <ServiceDueTable machines={machines.data} />
+        </Section>
+      )}
     </div>
   )
 }

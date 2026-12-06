@@ -2,13 +2,15 @@ import { Link, useNavigate } from 'react-router-dom'
 import { Badge, Button, Card, EmptyState, Loading, PageHeader } from '../../components/ui'
 import { useAuth } from '../../app/AuthContext'
 import { api } from '../../services'
-import { useAlerts, useWrite } from '../hooks'
+import { ServiceDueTable } from '../equipment/ServiceDue'
+import { useAlerts, useEquipment, useWrite } from '../hooks'
 
 export default function Alerts() {
   const { data, isLoading } = useAlerts()
   const mark = useWrite(api.markAlertRead)
   const nav = useNavigate()
   const { can } = useAuth()
+  const machines = useEquipment()
   if (isLoading || !data) return <Loading />
   return (
     <>
@@ -28,6 +30,9 @@ export default function Alerts() {
           </ul>
         )}
       </Card>
+      {can('equipment:read') && machines.data && (
+        <Card title="Equipment service" className="mt-4"><ServiceDueTable machines={machines.data} /></Card>
+      )}
     </>
   )
 }
